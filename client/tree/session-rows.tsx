@@ -33,6 +33,7 @@ import { workspaceCustomTitle, workspaceRowLabel } from "../workspace-naming";
 import { type BranchBelow, type Ctx, type RunningBadge } from "./context";
 import {
   FlatProjectChip,
+  MetaChips,
   ForeignProjectChip,
   PinnedProjectChip,
   ProjectName,
@@ -434,7 +435,9 @@ export const WorkspaceRow = memo(function WorkspaceRow({
         );
         const layout = settings.rowLayout;
         const iconBadge = worktree && badge && showIconBadge ? <WorktreeMark info={worktree} spec={badge} p={p} /> : null;
-        const branchLine = branch ? (
+        // The worktree badge's own text: a linked worktree, a detached head, or a branch off the default one.
+  const branchText = worktree && badge && showFullBadge ? <WorktreeBranchText info={worktree} spec={badge} p={p} /> : null;
+  const branchLine = branch ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1, minWidth: 0 }}>
             <View style={{ flexShrink: 0 }}>
               <Icon name="GitBranch" size={12} color={p.muted} />
@@ -466,11 +469,15 @@ export const WorkspaceRow = memo(function WorkspaceRow({
           // Minimal: title, pins and status only; the rest is in the card. Two lines: a quiet second
           // line, only when the row has something for it.
           const project = pinnedProject(node, depth, ctx);
-          const branchText = worktree && badge && showFullBadge ? <WorktreeBranchText info={worktree} spec={badge} p={p} /> : null;
+          // Branch, folder and host on every row that has them, as Paseo's own sidebar does; the
+          // worktree badge stays for what the branch alone cannot say (a linked worktree, a detached head).
+          const meta = (
+            <MetaChips branch={showFullBadge ? null : branch} directory={ws.directory} hostId={reference.hostId} ctx={ctx} />
+          );
           const sub =
-            layout === "two-line" && (project || branchText || branchLine || hasDiff || hasTerminalChips(node.key, ctx)) ? (
+            layout === "two-line" && (project || ws.branch || ws.directory || hasDiff || hasTerminalChips(node.key, ctx)) ? (
               <SubLine
-                left={<>{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{branchText}{branchLine}</>}
+                left={<>{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{branchText}{meta}</>}
                 right={
                   <>
                     <TerminalChips workspaceKey={node.key} height={SUB_LINE} ctx={ctx} />
@@ -507,7 +514,11 @@ export const WorkspaceRow = memo(function WorkspaceRow({
             <View style={{ flex: 1, minWidth: 0, gap: g.lineGap }}>
               {body}
               <BranchesBelow branches={ctx.branchesBelow(node.key)} open={open} ctx={ctx} />
-              {layout === "single" ? branchLine : null}
+              {layout === "single" ? (
+                <View style={{ flexDirection: "row", alignItems: "center", height: g.titleLine, gap: 6 }}>
+                  <MetaChips branch={branch} directory={ws.directory} hostId={reference.hostId} ctx={ctx} />
+                </View>
+              ) : null}
             </View>
           </>
         );
@@ -792,10 +803,20 @@ export const AgentRow = memo(function AgentRow({
           const project = pinnedProject(node, depth, ctx);
           const branchText = worktree && badge && showFullBadge ? <WorktreeBranchText info={worktree} spec={badge} p={p} /> : null;
           const terminals = ownWorkspace && hasTerminalChips(ownWorkspace, ctx);
+          // An agent row knows its working folder and host; the branch belongs to its workspace, which
+          // this row does not read, so the worktree badge still says it when there is one.
+          const meta = (
+            <MetaChips
+              branch={showFullBadge ? null : (worktree?.branch ?? null)}
+              directory={agent?.cwd ?? null}
+              hostId={reference.hostId}
+              ctx={ctx}
+            />
+          );
           const sub =
-            layout === "two-line" && (project || branchText || foreign || ownDiff || terminals) ? (
+            layout === "two-line" && (project || branchText || foreign || ownDiff || terminals || agent?.cwd) ? (
               <SubLine
-                left={<>{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{foreign}{branchText}</>}
+                left={<>{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{foreign}{branchText}{meta}</>}
                 right={
                   <>
                     {ownWorkspace ? <TerminalChips workspaceKey={ownWorkspace} height={SUB_LINE} ctx={ctx} /> : null}

@@ -8,7 +8,7 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { type TreeNode } from "../../shared/tree";
 import { HOVER_ACTIONS, type HoverAction } from "../../shared/sidebar-settings";
 import { type NodeDescendantSummary } from "../../shared/sidebar-perf";
-import { selectionColors } from "../look";
+import { hostColor, selectionColors } from "../look";
 import { ContextMenuArea, type ContextMenuItem } from "../sidebar/context-menu";
 import { extText } from "../sidebar/ext-strings";
 import { type SelectionModifiers } from "../../shared/sidebar-selection";
@@ -35,6 +35,58 @@ export function ForeignProjectChip({ projectKey, ctx }: { projectKey: string; ct
     <Text numberOfLines={1} style={{ fontSize: 11, color: ctx.p.muted, flexShrink: 1 }}>
       <ProjectName reference={reference} />
     </Text>
+  );
+}
+
+/**
+ * Where a row works: its branch, its folder and the host it lives on, as Paseo's own sidebar shows them.
+ * The host takes a colour from the theme's palette by hashing its name, so each host keeps one colour.
+ */
+export function MetaChips({
+  branch,
+  directory,
+  hostId,
+  ctx,
+}: {
+  branch: string | null;
+  directory: string | null;
+  hostId: string;
+  ctx: Ctx;
+}) {
+  const host = ctx.hostLabel(hostId);
+  const folder = directory ? (directory.split(/[\\/]/).filter(Boolean).pop() ?? null) : null;
+  const tone = hostColor(ctx.p, hostId);
+  const chip = { flexDirection: "row" as const, alignItems: "center" as const, gap: 3, flexShrink: 1, minWidth: 0 };
+  const text = { fontSize: 11, lineHeight: 16, flexShrink: 1 };
+  return (
+    <>
+      {branch ? (
+        <View style={chip}>
+          <Icon name="GitBranch" size={11} color={ctx.p.muted} />
+          <Text numberOfLines={1} style={{ ...text, color: ctx.p.muted }}>
+            {branch}
+          </Text>
+        </View>
+      ) : null}
+      {folder ? (
+        <View style={chip}>
+          <Icon name="Folder" size={11} color={ctx.p.muted} />
+          <Text numberOfLines={1} style={{ ...text, color: ctx.p.muted }}>
+            {folder}
+          </Text>
+        </View>
+      ) : null}
+      {host ? (
+        <View style={chip}>
+          {/* The colour sits on the icon: these hues are tuned for bars and icons (3:1), and five of the
+              eight fall under the 4.5:1 a small label needs on a light surface. */}
+          <Icon name="Server" size={11} color={tone} />
+          <Text numberOfLines={1} style={{ ...text, color: ctx.p.muted }}>
+            {host}
+          </Text>
+        </View>
+      ) : null}
+    </>
   );
 }
 

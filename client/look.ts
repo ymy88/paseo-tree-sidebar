@@ -110,6 +110,16 @@ export function worktreeColor(p: Palette, worktreePath: string): string {
   return p.worktrees[(h >>> 0) % p.worktrees.length];
 }
 
+/**
+ * The colour a host is told apart by: the same hash over the same palette, which is already picked per
+ * theme, so a host name always lands on a colour that reads on this surface.
+ */
+export function hostColor(p: Palette, hostId: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < hostId.length; i++) h = Math.imul(h ^ hostId.charCodeAt(i), 16777619);
+  return p.worktrees[(h >>> 0) % p.worktrees.length];
+}
+
 export function withAlpha(color: string, alpha: number): string {
   const rgb = parseRgb(color);
   if (!rgb) return color;

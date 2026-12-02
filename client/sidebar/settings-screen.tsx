@@ -19,6 +19,7 @@ import {
   type RowLayout,
   type SelectionStyle,
   type SidebarSortMode,
+  type SidebarGrouping,
   type WorktreeBadgeMode,
 } from "../../shared/sidebar-settings";
 import { palette, type Palette } from "../look";
@@ -200,6 +201,17 @@ export function SidebarSettingsScreen(props: PluginSurfaceProps) {
                   { value: "manual", label: t("sortManual") },
                 ]}
                 onValueChange={(value) => { void patch("sortMode", value); }}
+              />
+              <SettingsSelect<SidebarGrouping>
+                label={t("grouping")}
+                hint={t("groupingHint")}
+                value={settings.projectGrouping}
+                disabled={disabled}
+                options={[
+                  { value: "flat", label: t("groupingFlat") },
+                  { value: "project", label: t("groupingProject") },
+                ]}
+                onValueChange={(value) => { void patch("projectGrouping", value); }}
               />
               <SettingsSwitch
                 label={t("defaultCollapseSubagents")}

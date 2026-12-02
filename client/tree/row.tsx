@@ -38,6 +38,27 @@ export function ForeignProjectChip({ projectKey, ctx }: { projectKey: string; ct
   );
 }
 
+/**
+ * A flat list has no project header, so every top-level row names its project, and pressing that name
+ * opens the project \u2014 the new-session entry the header used to carry. Pinned rows already name theirs.
+ */
+export function FlatProjectChip({ projectKey, depth, ctx }: { projectKey: string | null | undefined; depth: number; ctx: Ctx }) {
+  const reference = projectKey ? ctx.projectRefs.get(projectKey) : undefined;
+  // Only a top-level row needs it: a nested row sits inside its parent, which already named the project.
+  if (!reference || !projectKey || depth > 0 || ctx.settings.projectGrouping !== "flat" || ctx.pinnedScope) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={ctx.guard(() => ctx.view.navigation.openProject(reference))}
+      style={{ flexShrink: 1, minWidth: 0 }}
+    >
+      <View style={{ height: ctx.g.titleLine, justifyContent: "center" }}>
+        <ForeignProjectChip projectKey={projectKey} ctx={ctx} />
+      </View>
+    </Pressable>
+  );
+}
+
 /** The project a pinned leaf row names (see `PinnedProjectChip`); undefined elsewhere. */
 export function pinnedProject(node: TreeNode, depth: number, ctx: Ctx): string | undefined {
   if (!ctx.pinnedScope || depth > 0 || node.children.length > 0) return undefined;

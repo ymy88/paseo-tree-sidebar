@@ -32,6 +32,7 @@ import { extText } from "../sidebar/ext-strings";
 import { workspaceCustomTitle, workspaceRowLabel } from "../workspace-naming";
 import { type BranchBelow, type Ctx, type RunningBadge } from "./context";
 import {
+  FlatProjectChip,
   ForeignProjectChip,
   PinnedProjectChip,
   ProjectName,
@@ -450,6 +451,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
             <>
               <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
                 {title}
+                <FlatProjectChip projectKey={ctx.workspaceProject.get(node.key)} depth={depth} ctx={ctx} />
                 <PinnedProjectChip node={node} depth={depth} ctx={ctx} />
                 {pins}
                 {iconBadge}
@@ -483,6 +485,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
             <>
               <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
                 {title}
+                <FlatProjectChip projectKey={ctx.workspaceProject.get(node.key)} depth={depth} ctx={ctx} />
                 {pins}
                 {/* "Same checkout as above" is one small icon: it stays beside the title like the pins. */}
                 {layout === "two-line" ? iconBadge : null}
@@ -756,13 +759,20 @@ export const AgentRow = memo(function AgentRow({
         );
         const layout = settings.rowLayout;
         const iconBadge = worktree && badge && showIconBadge ? <WorktreeMark info={worktree} spec={badge} p={p} /> : null;
-        const foreign = node.foreignProject ? <ForeignProjectChip projectKey={node.foreignProject} ctx={ctx} /> : null;
+        // Hidden only where the flat chip already names the row's own project (top level); a nested row
+        // keeps it, because that is where "this agent runs in another project" only shows up.
+        const flatNamesProject = ctx.settings.projectGrouping === "flat" && depth === 0;
+        const foreign =
+          node.foreignProject && !flatNamesProject ? (
+            <ForeignProjectChip projectKey={node.foreignProject} ctx={ctx} />
+          ) : null;
         let body: ReactNode;
         if (layout === "single") {
           body = (
             <>
               <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
                 {title}
+                <FlatProjectChip projectKey={agentWsKey ? ctx.workspaceProject.get(agentWsKey) : null} depth={depth} ctx={ctx} />
                 <PinnedProjectChip node={node} depth={depth} ctx={ctx} />
                 {iconBadge}
                 {pins}
@@ -798,6 +808,7 @@ export const AgentRow = memo(function AgentRow({
             <>
               <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
                 {title}
+                <FlatProjectChip projectKey={agentWsKey ? ctx.workspaceProject.get(agentWsKey) : null} depth={depth} ctx={ctx} />
                 {layout === "two-line" ? iconBadge : null}
                 {pins}
                 {status}

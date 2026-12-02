@@ -7,6 +7,8 @@ export type RowLayout = "quiet" | "single" | "two-line";
 export type WorktreeBadgeMode = "full" | "icon" | "hidden";
 export type SelectionStyle = "accent-bar" | "accent-fill" | "neutral";
 export type SidebarSortMode = "last_prompt" | "last_activity" | "manual";
+/** How top-level rows are grouped: one header per project, or one flat list with the project on the row. */
+export type SidebarGrouping = "project" | "flat";
 /** Where quiet top-level sessions fold into an "Older" group: General only, every project, or nowhere. */
 export type OlderSessionsScope = "general" | "all" | "off";
 
@@ -82,6 +84,12 @@ export const sidebarSettingsSchema = z.object({
   keepActiveVisibleWhenCollapsed: z.boolean().default(true),
   defaultCollapseSubagents: z.boolean().default(true),
   sortMode: z.enum(["last_prompt", "last_activity", "manual"]).default("last_prompt"),
+  /**
+   * "project" keeps one header per project, as Paseo's own sidebar does. "flat" draws every project's
+   * top rows in one list, sorted by `sortMode`, with the project named on the row instead. Manual drag
+   * order is stored per project, so "flat" falls back to `last_prompt` while `sortMode` is manual.
+   */
+  projectGrouping: z.enum(["project", "flat"]).default("project"),
   showHostHeaders: z.boolean().default(false),
   showPinnedSection: z.boolean().default(true),
   /** The General project for chats outside any project (~/.paseo-chat). Off: not shown, folder not created. */

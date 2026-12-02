@@ -109,8 +109,8 @@ import {
   type BranchBelow,
   type Ctx,
 } from "./tree/context";
-import { PinnedTreeRow } from "./tree/node";
-import { HostHeader, ProjectBlock } from "./tree/project";
+import { Node, PinnedTreeRow } from "./tree/node";
+import { HostHeader, ProjectBlock, StartChatRow } from "./tree/project";
 
 /** Group keys → member keys, plus a key → ref lookup. */
 function index<Ref extends { key: string }>(
@@ -132,6 +132,11 @@ const visibleWorkspace = (w: PluginWorkspaceSnapshot) => !w.background && !w.arc
 // "closed" only means the agent's process is down (after a daemon restart, for instance); the
 // session is still there and Paseo's own sidebar keeps it. Archived agents never reach here.
 const visibleAgent = (a: PluginAgentSnapshot) => !a.background;
+
+/** No rails above a flat view's rows: every row there is a top-level one. */
+const NO_TRAIL: readonly boolean[] = [];
+/** A flat list draws every project's rows, so folding is not in effect there. */
+const ALWAYS_OPEN = () => true;
 
 export function NestedSidebar(view: PluginSidebarViewProps) {
   // The free chat folder is a project like the others, drawn as "General" (see `isChatProject`).
@@ -388,7 +393,10 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
 
   const collapse = useSidebarCollapse(settings.defaultCollapseSubagents);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
-  const canDragSessions = settings.sortMode === "manual";
+  // A flat list is ordered by `sortMode`, never by a drag: the drop target is measured inside the row's
+  // own project group, so a drop there would land somewhere else on screen and still save an order the
+  // flat view ignores. Only project grouping drags sessions.
+  const canDragSessions = settings.sortMode === "manual" && settings.projectGrouping === "project";
   const canDragSessionsRef = useRef(canDragSessions);
   canDragSessionsRef.current = canDragSessions;
 
@@ -478,6 +486,37 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       return roots.length === b.roots.length ? b : { ...b, roots, movedOut: b.roots.length - roots.length };
     });
   }, [fullBlocks, topPinSet, pinnedWorkspaces, settings.showPinnedSection, settings.pinnedLeaveProject]);
+
+  /**
+   * Flat view: every project's top rows in one list, newest first, each naming its project because no
+   * header does. The drag group stays the row's own project, so a drop still lands inside that project;
+   * only the order differs. Manual order is stored per project, so a manual sort falls back to recency.
+   */
+  const flatRows = useMemo(() => {
+    if (settings.projectGrouping !== "flat") return null;
+    const projectOf = new Map<string, string>();
+    for (const block of blocks) {
+      for (const node of block.roots) projectOf.set(node.key, block.projectKey);
+      // Empty workspaces sit in `idle`, not `roots`: without a project header they would vanish.
+      for (const node of block.idle ?? []) projectOf.set(node.key, block.projectKey);
+    }
+    const mode = settings.sortMode === "manual" ? "last_prompt" : settings.sortMode;
+    const roots = blocks.flatMap((block) => [...block.roots, ...(block.idle ?? [])]);
+    // `keepOrder` true preserves a dragged order; a flat list has none, so pins go by pin time.
+    const sorted = hoistLevelPins(sortTreeNodesByMode(roots, mode, nodeMeta), levelPinOrder, false);
+    return sorted
+      .filter((node) => projectOf.has(node.key))
+      .map((node) => ({ node, group: rootGroup(projectOf.get(node.key)!) }));
+  }, [blocks, settings.projectGrouping, settings.sortMode, nodeMeta, rootGroup, levelPinOrder]);
+
+  /** Projects with nothing to draw: their header was their only row, and with it the new-session entry. */
+  const flatEmptyProjects = useMemo(() => {
+    if (flatRows === null) return null;
+    return blocks
+      // Rows moved to the pinned section still belong here, so the project is not empty for them.
+      .filter((block) => block.roots.length === 0 && (block.idle?.length ?? 0) === 0 && !(block as { movedOut?: number }).movedOut)
+      .map((block) => block.projectKey);
+  }, [flatRows, blocks]);
 
   // Top-level rows where nothing, the row's own agent or any below it, was active for the set days.
   const olderRoots = useMemo(() => {
@@ -786,12 +825,14 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
         ? []
         : flattenVisibleRowKeys(
             blocks,
-            isProjectOpen,
+            // A flat list draws every row, so no project is folded: counting them as folded would skip
+            // rows the user can see when selecting.
+            settings.projectGrouping === "flat" ? ALWAYS_OPEN : isProjectOpen,
             collapse.isNodeOpen,
             activePath,
             settings.keepActiveVisibleWhenCollapsed,
           ),
-    [reordering, blocks, isProjectOpen, collapse.isNodeOpen, activePath, settings.keepActiveVisibleWhenCollapsed],
+    [reordering, blocks, settings.projectGrouping, isProjectOpen, collapse.isNodeOpen, activePath, settings.keepActiveVisibleWhenCollapsed],
   );
   const visibleRowKeysRef = useRef(visibleRowKeys);
   visibleRowKeysRef.current = visibleRowKeys;
@@ -1245,7 +1286,30 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
           setTopPinned={collapse.setTopPinned}
         />
       ) : null}
-      {blocks.map((project, i) => {
+      {flatRows
+        ? (
+          <>
+          {flatRows.map(({ node, group }, i) => (
+            <Node
+              key={node.key}
+              node={node}
+              group={group}
+              depth={0}
+              place={null}
+              trailContinues={NO_TRAIL}
+              trailLast={i === flatRows.length - 1 && (flatEmptyProjects?.length ?? 0) === 0}
+              ctx={ctx}
+            />
+          ))}
+          {/* A project with no rows at all kept its only entry point in its header; in a flat list it
+              gets this one, so it stays reachable. */}
+          {(flatEmptyProjects ?? []).map((key) => {
+            const reference = ctx.projectRefs.get(key);
+            return reference ? <StartChatRow key={key} reference={reference} ctx={ctx} /> : null;
+          })}
+          </>
+        )
+        : blocks.map((project, i) => {
         const host = hostOf(project.projectKey);
         const first = host !== null && (i === 0 || hostOf(blocks[i - 1].projectKey) !== host);
         return (

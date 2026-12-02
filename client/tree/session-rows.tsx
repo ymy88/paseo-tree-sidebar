@@ -766,7 +766,11 @@ export const AgentRow = memo(function AgentRow({
                 <PinnedProjectChip node={node} depth={depth} ctx={ctx} />
                 {iconBadge}
                 {pins}
-                {foreign}
+                {/* Centred in the title's line box, like `PinnedProjectChip` and `WorktreeMark`: this row is
+                    `alignItems: "flex-start"`, so a bare 11px text would sit above the title's glyphs. */}
+                {foreign ? (
+                  <View style={{ height: g.titleLine, justifyContent: "center", flexShrink: 1, minWidth: 0 }}>{foreign}</View>
+                ) : null}
                 {ownWorkspace ? <TerminalChips workspaceKey={ownWorkspace} ctx={ctx} /> : null}
                 {ownDiff ? <DiffCount additions={ownDiff.additions} deletions={ownDiff.deletions} ctx={ctx} /> : null}
                 {status}

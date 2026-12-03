@@ -115,9 +115,25 @@ export function worktreeColor(p: Palette, worktreePath: string): string {
  * theme, so a host name always lands on a colour that reads on this surface.
  */
 export function hostColor(p: Palette, hostId: string): string {
+  return p.worktrees[hash32(hostId) % p.worktrees.length];
+}
+
+/** The Lucide icons a host can wear: what kind of machine it might be, so hosts differ by shape too. */
+const HOST_ICONS = ["Server", "Laptop", "HardDrive", "Cpu", "Cloud", "Database"] as const;
+
+/**
+ * The icon a host keeps, picked by the same hash as its colour but from its own list: the two lengths
+ * differ, so a colour shared by two hosts does not also hand them the same icon.
+ */
+export function hostIcon(hostId: string): string {
+  return HOST_ICONS[hash32(hostId) % HOST_ICONS.length];
+}
+
+/** FNV-1a: the same name gives the same number on every render and in every session. */
+function hash32(key: string): number {
   let h = 2166136261;
-  for (let i = 0; i < hostId.length; i++) h = Math.imul(h ^ hostId.charCodeAt(i), 16777619);
-  return p.worktrees[(h >>> 0) % p.worktrees.length];
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  return h >>> 0;
 }
 
 export function withAlpha(color: string, alpha: number): string {

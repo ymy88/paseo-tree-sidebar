@@ -8,7 +8,7 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { type TreeNode } from "../../shared/tree";
 import { HOVER_ACTIONS, type HoverAction } from "../../shared/sidebar-settings";
 import { type NodeDescendantSummary } from "../../shared/sidebar-perf";
-import { hostColor, selectionColors } from "../look";
+import { hostColor, hostIcon, selectionColors } from "../look";
 import { ContextMenuArea, type ContextMenuItem } from "../sidebar/context-menu";
 import { extText } from "../sidebar/ext-strings";
 import { type SelectionModifiers } from "../../shared/sidebar-selection";
@@ -60,7 +60,7 @@ export function HostChip({ hostId, ctx }: { hostId: string; ctx: Ctx }) {
     <View style={{ flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 0 }}>
       {/* The colour sits on the icon: these hues are tuned for bars and icons (3:1), and five of the
           eight fall under the 4.5:1 a small label needs on a light surface. */}
-      <Icon name="Server" size={11} color={hostColor(ctx.p, hostId)} />
+      <Icon name={hostIcon(hostId)} size={11} color={hostColor(ctx.p, hostId)} />
       <Text numberOfLines={1} style={{ fontSize: 11, lineHeight: 16, color: ctx.p.muted }}>
         {host}
       </Text>

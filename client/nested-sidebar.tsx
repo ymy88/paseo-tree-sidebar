@@ -108,9 +108,13 @@ import {
   DragStateContext,
   type BranchBelow,
   type Ctx,
+  TrailContext,
+  EMPTY_LAST_TRAIL,
+  IDLE_CONTINUES,
 } from "./tree/context";
+import { sidebarText } from "./sidebar-strings";
 import { Node, PinnedTreeRow } from "./tree/node";
-import { HostHeader, ProjectBlock } from "./tree/project";
+import { FoldGroupRow, HostHeader, ProjectBlock } from "./tree/project";
 
 /** Group keys → member keys, plus a key → ref lookup. */
 function index<Ref extends { key: string }>(
@@ -139,6 +143,8 @@ const NO_TRAIL: readonly boolean[] = [];
 const ALWAYS_OPEN = () => true;
 /** No level pins in a flat list. */
 const NO_LEVEL_PINS: ReadonlyMap<string, number> = new Map();
+/** The flat list's own Inactive group: a flat list has no project to fold its quiet rows into. */
+const FLAT_INACTIVE_KEY = "inactive:flat";
 
 export function NestedSidebar(view: PluginSidebarViewProps) {
   // The free chat folder is a project like the others, drawn as "General" (see `isChatProject`).
@@ -573,6 +579,19 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     [fullBlocks, view.active.workspace?.key, view.active.agent?.key],
   );
 
+  // A flat list has no project block to fold the quiet rows into, so the one group at its end takes
+  // every row the project view would have folded. The test is the same one `ProjectBlock` uses, so
+  // the two views never disagree about what is quiet.
+  const flatSplit = useMemo(() => {
+    if (!flatRows) return null;
+    const isOlder = (key: string) =>
+      isOlderRoot(key) && key !== activePath.activeNodeKey && !activePath.ancestorNodes.has(key) && !isLevelPinned(key);
+    const live: typeof flatRows = [];
+    const inactive: typeof flatRows = [];
+    for (const row of flatRows) (isOlder(row.node.key) ? inactive : live).push(row);
+    return { live, inactive };
+  }, [flatRows, isOlderRoot, activePath, isLevelPinned]);
+
   const [reordering, setReordering] = useState(false);
   // A project moves among its own host's projects: a place in another host's section would not show.
   const sectionOf = useCallback(
@@ -850,6 +869,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
   const branchesBelowOf = useCallback((nodeKey: string) => summaries.get(nodeKey) ?? null, [summaries]);
 
   const { t: te } = useTranslation(extText);
+  const { t } = useTranslation(sidebarText);
   const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
@@ -1322,10 +1342,10 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
           setTopPinned={collapse.setTopPinned}
         />
       ) : null}
-      {flatRows
+      {flatSplit
         ? (
           <>
-          {flatRows.map(({ node, group }, i) => (
+          {flatSplit.live.map(({ node, group }, i) => (
             <Node
               key={node.key}
               node={node}
@@ -1333,10 +1353,39 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
               depth={0}
               place={null}
               trailContinues={NO_TRAIL}
-              trailLast={i === flatRows.length - 1}
+              trailLast={i === flatSplit.live.length - 1 && flatSplit.inactive.length === 0}
               ctx={ctx}
             />
           ))}
+          {flatSplit.inactive.length > 0 ? (
+            <TrailContext.Provider value={EMPTY_LAST_TRAIL}>
+              <FoldGroupRow
+                label={t("inactiveGroup", { n: flatSplit.inactive.length })}
+                open={ctx.isGroupOpen(FLAT_INACTIVE_KEY)}
+                onPress={() => ctx.toggleGroup(FLAT_INACTIVE_KEY)}
+                onArchiveAll={() => {
+                  // The rows register what archiving them takes only once drawn.
+                  if (!ctx.isGroupOpen(FLAT_INACTIVE_KEY)) ctx.toggleGroup(FLAT_INACTIVE_KEY);
+                  ctx.archiveRows(flatSplit.inactive.map((row) => row.node.key));
+                }}
+                ctx={ctx}
+              />
+            </TrailContext.Provider>
+          ) : null}
+          {ctx.isGroupOpen(FLAT_INACTIVE_KEY)
+            ? flatSplit.inactive.map(({ node }, i) => (
+                <Node
+                  key={node.key}
+                  node={node}
+                  group={FLAT_INACTIVE_KEY}
+                  depth={1}
+                  place={null}
+                  trailContinues={IDLE_CONTINUES}
+                  trailLast={i === flatSplit.inactive.length - 1}
+                  ctx={ctx}
+                />
+              ))
+            : null}
           </>
         )
         : blocks.map((project, i) => {

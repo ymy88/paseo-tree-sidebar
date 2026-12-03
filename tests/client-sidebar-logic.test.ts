@@ -358,4 +358,13 @@ describe("latestActivityDay: a row is older only when nothing under it was activ
     assert.equal(latestActivityDay(agent("old", [agent("unknown")]), days), Infinity);
     assert.equal(latestActivityDay({ kind: "workspace", key: "ws", agentKey: null, children: [] }, days), Infinity);
   });
+  test("an empty workspace is dated by its own time, not by having no agent", () => {
+    const workspaceDays = new Map([["stale", 10], ["fresh", 20]]);
+    const empty = (key: string): TreeNode => ({ kind: "workspace", key, agentKey: null, children: [] });
+    assert.equal(latestActivityDay(empty("stale"), days, workspaceDays), 10);
+    assert.equal(latestActivityDay(empty("fresh"), days, workspaceDays), 20);
+    // A host that reports neither a prompt nor a creation time leaves the row undated, so it stays
+    // out of Older instead of being folded on a guess.
+    assert.equal(latestActivityDay(empty("unknown"), days, workspaceDays), Infinity);
+  });
 });

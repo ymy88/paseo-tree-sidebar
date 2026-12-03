@@ -66,8 +66,6 @@ export const ProjectBlock = memo(function ProjectBlock({ project, ctx }: { proje
   const { t } = useTranslation(sidebarText);
   const pointers = !ctx.reordering && open ? (project.pointers ?? NO_POINTERS) : NO_POINTERS;
   const chat = ctx.isChatProject(project.projectKey);
-  // General's empty workspaces are chats never started (each new chat opens one): not worth a row.
-  const idle = !ctx.reordering && open && !chat ? (project.idle ?? NO_NODES) : NO_NODES;
   // Rows moved to the pinned section still belong here: the project is not empty for them.
   const empty = project.roots.length === 0 && (project.pointers?.length ?? 0) === 0 && !project.movedOut;
   const shownRoots = ctx.reordering
@@ -78,8 +76,16 @@ export const ProjectBlock = memo(function ProjectBlock({ project, ctx }: { proje
   const isOlder = (node: TreeNode) => {
     return ctx.isOlderRoot(node.key) && node.key !== ctx.activePath.activeNodeKey && !ctx.activePath.ancestorNodes.has(node.key) && !ctx.isLevelPinned(node.key);
   };
+  // General's empty workspaces are chats never started (each new chat opens one): not worth a row.
+  const idleRows = !ctx.reordering && open && !chat ? (project.idle ?? NO_NODES) : NO_NODES;
+  // An empty workspace is dated by its own creation, so a chat just opened stays in the list and
+  // only one that has been quiet long enough joins the group.
+  const idle = idleRows.filter(isOlder);
   const older = open ? shownRoots.filter(isOlder) : NO_NODES;
-  const visibleRoots = older.length > 0 ? shownRoots.filter((node) => !isOlder(node)) : shownRoots;
+  const visibleRoots = [
+    ...(older.length > 0 ? shownRoots.filter((node) => !isOlder(node)) : shownRoots),
+    ...idleRows.filter((node) => !isOlder(node)),
+  ];
   const inactive = older.length > 0 && idle.length > 0 ? [...older, ...idle] : older.length > 0 ? older : idle;
   // The key the idle-workspaces group used, so a group someone opened stays open.
   const inactiveKey = `idle:${project.projectKey}`;

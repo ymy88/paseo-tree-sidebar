@@ -162,15 +162,27 @@ export function sortTreeNodesByMode(
  * The newest activity day among a row's agent and every agent below it; Infinity when one of them
  * has no known day (not yet loaded, or outside the dated set), so such a row never counts as older.
  */
-export function latestActivityDay(node: TreeNode, agentDay: ReadonlyMap<string, number>): number {
+/** No dates at all: every row reads as undated, which keeps it out of Older. */
+const NO_DAYS: ReadonlyMap<string, number> = new Map();
+
+export function latestActivityDay(
+  node: TreeNode,
+  agentDay: ReadonlyMap<string, number>,
+  workspaceDay: ReadonlyMap<string, number> = NO_DAYS,
+): number {
   const own = node.kind === "workspace" ? node.agentKey : node.key;
   let latest = -Infinity;
   if (own !== null) {
     const day = agentDay.get(own);
     if (day === undefined) return Infinity;
     latest = day;
+  } else if (node.kind === "workspace") {
+    // An empty workspace has no agent to date it, so its own last prompt, else its creation, says
+    // whether it is quiet. A host that reports neither leaves the row undated, and it stays out of
+    // Older rather than being folded on a guess.
+    latest = workspaceDay.get(node.key) ?? Infinity;
   }
-  for (const child of node.children) latest = Math.max(latest, latestActivityDay(child, agentDay));
+  for (const child of node.children) latest = Math.max(latest, latestActivityDay(child, agentDay, workspaceDay));
   return latest === -Infinity ? Infinity : latest;
 }
 

@@ -380,6 +380,24 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     for (const group of agentDays) for (const ref of group.items) map.set(ref.key, Number(group.key));
     return map;
   }, [agentDays]);
+  // An empty workspace has no agent to date it: its own last prompt, else its creation, decides
+  // whether it is quiet. A host that reports neither is left out, so no row is folded on a guess.
+  const whereDatedWorkspace = useCallback(
+    (w: PluginWorkspaceSnapshot) =>
+      visibleWorkspace(w) &&
+      (w.lastPromptAt !== null || w.createdAt !== null) &&
+      (olderScope === "all" || (chatDir !== null && w.directory === chatDir)),
+    [olderScope, chatDir],
+  );
+  const workspaceDays = useWorkspaces({
+    where: olderScope === "off" ? NEVER : whereDatedWorkspace,
+    groupBy: (w) => String(Math.floor(parseTimestampMs(w.lastPromptAt ?? w.createdAt ?? "") / DAY_MS)),
+  });
+  const workspaceDay = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const group of workspaceDays) for (const ref of group.items) map.set(ref.key, Number(group.key));
+    return map;
+  }, [workspaceDays]);
   // An order saved before hosts were told apart names root folders: each such entry stands for
   // that folder's projects on every host until the order is saved again.
   const savedOrder = useMemo(
@@ -540,10 +558,14 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     const cutoff = Math.floor(Date.now() / DAY_MS) - settings.olderAfterDays;
     for (const block of fullBlocks) {
       if (olderScope === "general" && !isChatProject(block.projectKey)) continue;
-      for (const node of block.roots) if (latestActivityDay(node, agentDay) < cutoff) keys.add(node.key);
+      for (const node of block.roots) if (latestActivityDay(node, agentDay, workspaceDay) < cutoff) keys.add(node.key);
+      // An empty workspace is a row like any other: it folds once it has been quiet long enough.
+      for (const node of block.idle ?? []) {
+        if (latestActivityDay(node, agentDay, workspaceDay) < cutoff) keys.add(node.key);
+      }
     }
     return keys;
-  }, [olderScope, agentDay, fullBlocks, isChatProject, settings.olderAfterDays]);
+  }, [olderScope, agentDay, workspaceDay, fullBlocks, isChatProject, settings.olderAfterDays]);
   const isOlderRoot = useCallback((key: string) => olderRoots.has(key), [olderRoots]);
 
   const activePath = useMemo(

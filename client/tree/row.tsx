@@ -494,6 +494,9 @@ export function HoverActions({ items, unpin, ctx }: { items: readonly ContextMen
         if (!item || item.disabled) return null;
         // A level pin always shows, as the row's mark that unpins it; the pin button only when chosen.
         const levelPinned = id === "level-pin" && item.icon === "PinOff";
+        // In a flat list the level pin *is* the top pin, and a pinned row already shows the unpin
+        // button above: drawing both is two buttons for one action.
+        if (ctx.settings.projectGrouping === "flat" && id === "level-pin" && unpin) return null;
         if (!enabled.has(id) && !levelPinned) return null;
         return (
           <HoverButton

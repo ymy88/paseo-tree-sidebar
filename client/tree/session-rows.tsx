@@ -285,7 +285,8 @@ export const WorkspaceRow = memo(function WorkspaceRow({
         separatorBefore: true,
         onPress: togglePin,
       },
-      levelPinItem(node.key, ctx, te),
+      // A flat list has one pin, already in the menu above as Pin/Unpin.
+      ...(ctx.settings.projectGrouping === "flat" ? [] : [levelPinItem(node.key, ctx, te)]),
     ];
     const unread = ctx.unreadUnder(node.key);
     if (unread.length > 0) {
@@ -648,7 +649,8 @@ export const AgentRow = memo(function AgentRow({
         separatorBefore: true,
         onPress: togglePin,
       },
-      levelPinItem(node.key, ctx, te),
+      // A flat list has one pin, already in the menu above as Pin/Unpin.
+      ...(ctx.settings.projectGrouping === "flat" ? [] : [levelPinItem(node.key, ctx, te)]),
     ];
     const unread = ctx.unreadUnder(node.key);
     if (unread.length > 0) {

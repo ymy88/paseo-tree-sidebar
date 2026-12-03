@@ -138,32 +138,22 @@ export const WorkspaceRow = memo(function WorkspaceRow({
     : undefined;
   // Pinned on the agent; a workspace pinned before pins moved to agents still counts.
   const rowPinned = ws ? (rootAgent ? ctx.isTopPinned(rootAgent.key) || ws.pinned : ws.pinned) : false;
-  // Archiving an agent row archives the agent (and, in Paseo, its sub-sessions) and nothing else:
-  // its workspace stays, as an empty row, until it is cleaned up on purpose. Cleaning up is the
-  // archive of an empty row, or the owning row's "clean up worktree" once nothing runs there.
-  const workspaceTarget: ArchiveTarget | null = useMemo(
-    () =>
-      reference && ws
-        ? {
-            kind: "workspace",
-            ref: reference,
-            rootAgent: null,
-            worktree: ws.kind === "worktree",
-            hasChanges: (ws.additions ?? 0) + (ws.deletions ?? 0) > 0,
-            emptied: NO_EMPTIED,
-          }
-        : null,
-    [reference, ws?.kind, ws?.additions, ws?.deletions],
-  );
-  // Archiving the row archives every agent in the workspace: its own and its tabs.
+  // Archiving the row archives the whole workspace: every root agent in it (Paseo takes their
+  // sub-sessions along), then the workspace, whose worktree folder Paseo removes.
   const tabs = node.tabs;
   const target: ArchiveTarget | null = useMemo(() => {
-    if (!rootAgent) return workspaceTarget;
-    const also = (tabs ?? []).flatMap((key) => ctx.agentRefs.get(key) ?? []);
-    return { kind: "agent", ref: rootAgent, also, emptied: NO_EMPTIED };
-  }, [rootAgent, tabs, ctx.agentRefs, workspaceTarget]);
+    if (!reference || !ws) return null;
+    const agents = [...(rootAgent ? [rootAgent] : []), ...(tabs ?? []).flatMap((key) => ctx.agentRefs.get(key) ?? [])];
+    return {
+      kind: "workspace",
+      ref: reference,
+      agents,
+      worktree: ws.kind === "worktree",
+      hasChanges: (ws.additions ?? 0) + (ws.deletions ?? 0) > 0,
+      emptied: NO_EMPTIED,
+    };
+  }, [reference, ws?.kind, ws?.additions, ws?.deletions, rootAgent, tabs, ctx.agentRefs]);
   const archive = useArchive(target);
-  const cleanup = useArchive(rootAgent && ws?.kind === "worktree" ? workspaceTarget : null);
   const rename = useCarrierRename(reference ?? null, rootAgent ?? null, ws?.title ?? null);
   const beginRename = rename.begin;
   const togglePin = () => {
@@ -179,9 +169,8 @@ export const WorkspaceRow = memo(function WorkspaceRow({
   };
   const open_ = () => reference && ctx.view.navigation.openWorkspace(reference);
   const anyTurn = rowStatus?.activeTurn ?? false;
-  const canArchive = ws ? (rootAgent ? !anyTurn : ws.indicator !== "running") && !hasActiveDescendants : false;
-  // A worktree goes only when no session runs in it or under its row.
-  const canCleanUp = ws ? ws.indicator !== "running" && !anyTurn && !hasActiveDescendants : false;
+  // A workspace goes only when no session runs in it or under its row.
+  const canArchive = ws ? ws.indicator !== "running" && !anyTurn && !hasActiveDescendants : false;
   const rowSelected = ctx.isSelected(node.key);
   const setRowDescriptor = ctx.setRowDescriptor;
   useEffect(() => {
@@ -235,18 +224,6 @@ export const WorkspaceRow = memo(function WorkspaceRow({
       target={target}
       descendants={totalChildren}
       danger={target.kind === "workspace" && target.worktree}
-      p={p}
-    />
-  ) : null;
-  const cleanupModal = workspaceTarget ? (
-    <ArchiveModal
-      state={cleanup}
-      title={label}
-      warning={[t(workspaceTarget.hasChanges ? "archiveWorktreeChanges" : "archiveWorktree"), t("cleanUpWorktreeAgents")]
-        .map((part) => `• ${part}`)
-        .join("\n")}
-      danger
-      labels={{ heading: t("cleanUpWorktreeTitle"), icon: "FolderX", confirm: t("cleanUpWorktree"), pending: t("archiving"), cancel: t("cancel") }}
       p={p}
     />
   ) : null;
@@ -356,24 +333,12 @@ export const WorkspaceRow = memo(function WorkspaceRow({
         onPress: archive.begin,
       },
     );
-    if (rootAgent && ws.kind === "worktree") {
-      items.push({
-        id: "clean-up-worktree",
-        label: t("cleanUpWorktree"),
-        icon: "FolderX",
-        disabled: !canCleanUp,
-        disabledReason: !canCleanUp ? te("archiveBlocked") : undefined,
-        danger: true,
-        onPress: cleanup.begin,
-      });
-    }
     return items;
   };
 
   return (
     <>
     {modal}
-    {cleanupModal}
     {renameModal}
     <Row
       depth={depth}

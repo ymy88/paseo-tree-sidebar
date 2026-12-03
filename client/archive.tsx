@@ -18,28 +18,23 @@ export type ArchiveTarget = (
   | {
       kind: "workspace";
       ref: WorkspaceRef;
-      /** The root agent the row stands for; archived first so its sub-sessions go with it. */
-      rootAgent: AgentRef | null;
+      /** The root agents the row stands for; archived first so their sub-sessions go with them. */
+      agents: readonly AgentRef[];
       worktree: boolean;
       hasChanges: boolean;
     }
-  | {
-      kind: "agent";
-      ref: AgentRef;
-      /** A workspace row's other root agents (its tabs), archived with it. */
-      also?: readonly AgentRef[];
-    }
+  | { kind: "agent"; ref: AgentRef }
 ) & { emptied: EmptiedWorkspaces };
 
 /** Archives what the row stands for; the workspaces it empties are left to the caller. */
 export async function archiveRow(paseo: ReturnType<typeof usePaseo>, target: ArchiveTarget): Promise<void> {
   if (target.kind === "workspace") {
-    if (target.rootAgent) await paseo.agents.ref(target.rootAgent).archive();
+    for (const ref of target.agents) await paseo.agents.ref(ref).archive();
     const result = await paseo.workspaces.ref(target.ref).archive();
     if (result.error) throw new Error(result.error);
     return;
   }
-  for (const ref of [target.ref, ...(target.also ?? [])]) await paseo.agents.ref(ref).archive();
+  await paseo.agents.ref(target.ref).archive();
 }
 
 export interface ArchiveState {

@@ -72,10 +72,10 @@ export const ProjectBlock = memo(function ProjectBlock({ project, ctx }: { proje
     ? NO_NODES
     : visibleRootsForProject(project, open, ctx.activePath, ctx.settings.keepActiveVisibleWhenCollapsed);
   // One "Inactive" group at the end of the project: sessions quiet for `olderAfterDays` (General
-  // only by default; never the open one or one pinned in its level), then empty workspaces.
-  const isOlder = (node: TreeNode) => {
-    return ctx.isOlderRoot(node.key) && node.key !== ctx.activePath.activeNodeKey && !ctx.activePath.ancestorNodes.has(node.key) && !ctx.isLevelPinned(node.key);
-  };
+  // only by default; never one pinned in its level), then empty workspaces.
+  // Only the row's own last activity decides. The row being open is not activity: letting it count
+  // would pull the row out of the group on a click and drop it back in on the next one.
+  const isOlder = (node: TreeNode) => ctx.isOlderRoot(node.key) && !ctx.isLevelPinned(node.key);
   // General's empty workspaces are chats never started (each new chat opens one): not worth a row.
   const idleRows = !ctx.reordering && open && !chat ? (project.idle ?? NO_NODES) : NO_NODES;
   // An empty workspace is dated by its own creation, so a chat just opened stays in the list and
@@ -89,7 +89,11 @@ export const ProjectBlock = memo(function ProjectBlock({ project, ctx }: { proje
   const inactive = older.length > 0 && idle.length > 0 ? [...older, ...idle] : older.length > 0 ? older : idle;
   // The key the idle-workspaces group used, so a group someone opened stays open.
   const inactiveKey = `idle:${project.projectKey}`;
-  const inactiveOpen = ctx.isGroupOpen(inactiveKey);
+  // The group opens itself while it holds the active row, so the row you are working in never hides.
+  const inactiveOpen =
+    ctx.isGroupOpen(inactiveKey) ||
+    (ctx.settings.keepActiveVisibleWhenCollapsed &&
+      inactive.some((node) => node.key === ctx.activePath.activeNodeKey || ctx.activePath.ancestorNodes.has(node.key)));
   const hasVisibleBody = visibleRoots.length > 0 || pointers.length > 0 || inactive.length > 0 || (open && empty);
   const projectsGroup = ctx.projectsGroup(project.projectKey);
   const target = useMemo(() => ({ group: projectsGroup, key: project.projectKey }), [projectsGroup, project.projectKey]);

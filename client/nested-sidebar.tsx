@@ -584,13 +584,27 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
   // the two views never disagree about what is quiet.
   const flatSplit = useMemo(() => {
     if (!flatRows) return null;
-    const isOlder = (key: string) =>
-      isOlderRoot(key) && key !== activePath.activeNodeKey && !activePath.ancestorNodes.has(key) && !isLevelPinned(key);
+    // Only the row's own last activity decides. The row being open is not activity: letting it count
+    // would pull the row out of the group on a click and drop it back in on the next one.
+    const isOlder = (key: string) => isOlderRoot(key) && !isLevelPinned(key);
     const live: typeof flatRows = [];
     const inactive: typeof flatRows = [];
     for (const row of flatRows) (isOlder(row.node.key) ? inactive : live).push(row);
     return { live, inactive };
   }, [flatRows, isOlderRoot, activePath, isLevelPinned]);
+
+  // The group opens itself while it holds the active row, as a collapsed project keeps the active
+  // path visible, so the row you are working in never hides inside it.
+  const flatInactiveOpen = useMemo(() => {
+    if (!flatSplit) return false;
+    if (collapse.isGroupOpen(FLAT_INACTIVE_KEY)) return true;
+    return (
+      settings.keepActiveVisibleWhenCollapsed &&
+      flatSplit.inactive.some(
+        ({ node }) => node.key === activePath.activeNodeKey || activePath.ancestorNodes.has(node.key),
+      )
+    );
+  }, [flatSplit, collapse, settings.keepActiveVisibleWhenCollapsed, activePath]);
 
   const [reordering, setReordering] = useState(false);
   // A project moves among its own host's projects: a place in another host's section would not show.
@@ -1361,7 +1375,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
             <TrailContext.Provider value={EMPTY_LAST_TRAIL}>
               <FoldGroupRow
                 label={t("inactiveGroup", { n: flatSplit.inactive.length })}
-                open={ctx.isGroupOpen(FLAT_INACTIVE_KEY)}
+                open={flatInactiveOpen}
                 onPress={() => ctx.toggleGroup(FLAT_INACTIVE_KEY)}
                 onArchiveAll={() => {
                   // The rows register what archiving them takes only once drawn.
@@ -1372,7 +1386,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
               />
             </TrailContext.Provider>
           ) : null}
-          {ctx.isGroupOpen(FLAT_INACTIVE_KEY)
+          {flatInactiveOpen
             ? flatSplit.inactive.map(({ node }, i) => (
                 <Node
                   key={node.key}

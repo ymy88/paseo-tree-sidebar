@@ -267,8 +267,6 @@ export const WorkspaceRow = memo(function WorkspaceRow({
   const badgeMode = settings.worktreeBadgeMode;
   const showFullBadge = badgeMode === "full" && showBadge;
   const showIconBadge = badgeMode === "icon" || (badgeMode === "full" && !showBadge);
-  // Our badge says it better; Paseo's own branch is the fallback when there is no answer.
-  const branch = badgeMode !== "hidden" && !worktree && ws.kind === "worktree" ? ws.branch : null;
 
   const buildMenuItems = (): ContextMenuItem[] => {
     const items: ContextMenuItem[] = [
@@ -441,9 +439,10 @@ export const WorkspaceRow = memo(function WorkspaceRow({
         );
         const layout = settings.rowLayout;
         const iconBadge = worktree && badge && showIconBadge ? <WorktreeMark info={worktree} spec={badge} p={p} /> : null;
-        // The worktree badge's own text: a linked worktree, a detached head, or a branch off the default one.
-  const branchText = worktree && badge && showFullBadge ? <WorktreeBranchText info={worktree} spec={badge} p={p} /> : null;
-  const branchLine = branch ? (
+        // The branch the row actually works on, from the git scan of its checkout, else from the
+        // workspace record.
+        const branch = worktree?.branch ?? ws.branch ?? null;
+        const branchLine = branch ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1, minWidth: 0 }}>
             <View style={{ flexShrink: 0 }}>
               <Icon name="GitBranch" size={12} color={p.muted} />
@@ -453,6 +452,9 @@ export const WorkspaceRow = memo(function WorkspaceRow({
             </Text>
           </View>
         ) : null;
+        // A badge says more than the branch alone (a linked worktree, a detached head). It stays quiet
+        // on a main checkout sitting on its default branch, so the plain line takes over there.
+        const branchText = worktree && badge && showFullBadge ? <WorktreeBranchText info={worktree} spec={badge} p={p} /> : branchLine;
         const hasDiff = ws.additions !== null && ws.deletions !== null;
         let body: ReactNode;
         if (layout === "single") {
@@ -462,7 +464,8 @@ export const WorkspaceRow = memo(function WorkspaceRow({
                 {title}
                 <FlatProjectChip projectKey={ctx.workspaceProject.get(node.key)} depth={depth} ctx={ctx} />
                 <PinnedProjectChip node={node} depth={depth} ctx={ctx} />
-                <MetaChips branch={branch} directory={ws.directory} hostId={reference.hostId} ctx={ctx} />
+                {branchText}
+                <MetaChips directory={ws.directory} hostId={reference.hostId} ctx={ctx} />
                 {pins}
                 {iconBadge}
                 <TerminalChips workspaceKey={node.key} ctx={ctx} />
@@ -476,13 +479,10 @@ export const WorkspaceRow = memo(function WorkspaceRow({
           // Minimal: title, pins and status only; the rest is in the card. Two lines: a quiet second
           // line, only when the row has something for it.
           const project = pinnedProject(node, depth, ctx);
-          // Branch, folder and host on every row that has them, as Paseo's own sidebar does; the
-          // worktree badge stays for what the branch alone cannot say (a linked worktree, a detached head).
-          const meta = (
-            <MetaChips branch={showFullBadge ? null : branch} directory={ws.directory} hostId={reference.hostId} ctx={ctx} />
-          );
+          // Project, branch, folder and host on every row that has them, as Paseo's own sidebar does.
+          const meta = <MetaChips directory={ws.directory} hostId={reference.hostId} ctx={ctx} />;
           const sub =
-            layout === "two-line" && (project || ws.branch || ws.directory || hasDiff || hasTerminalChips(node.key, ctx)) ? (
+            layout === "two-line" && (project || branch || ws.directory || ctx.hostLabel(reference.hostId) || hasDiff || hasTerminalChips(node.key, ctx)) ? (
               <SubLine
                 left={<>{layout === "two-line" ? <FlatProjectChip projectKey={ctx.workspaceProject.get(node.key)} depth={depth} ctx={ctx} /> : null}{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{branchText}{meta}</>}
                 right={
@@ -780,6 +780,19 @@ export const AgentRow = memo(function AgentRow({
         );
         const layout = settings.rowLayout;
         const iconBadge = worktree && badge && showIconBadge ? <WorktreeMark info={worktree} spec={badge} p={p} /> : null;
+        // An agent row knows the checkout it runs in, so its branch comes from the same git scan.
+        const branch = worktree?.branch ?? null;
+        const branchLine = branch ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1, minWidth: 0 }}>
+            <View style={{ flexShrink: 0 }}>
+              <Icon name="GitBranch" size={12} color={p.muted} />
+            </View>
+            <Text numberOfLines={1} style={{ flexShrink: 1, color: p.muted, fontSize: 11 }}>
+              {branch}
+            </Text>
+          </View>
+        ) : null;
+        const branchText = worktree && badge && showFullBadge ? <WorktreeBranchText info={worktree} spec={badge} p={p} /> : branchLine;
         // Hidden only where the flat chip already names the row's own project (top level); a nested row
         // keeps it, because that is where "this agent runs in another project" only shows up.
         const flatNamesProject = ctx.settings.projectGrouping === "flat" && depth === 0;
@@ -795,7 +808,8 @@ export const AgentRow = memo(function AgentRow({
                 {title}
                 <FlatProjectChip projectKey={agentWsKey ? ctx.workspaceProject.get(agentWsKey) : null} depth={depth} ctx={ctx} />
                 <PinnedProjectChip node={node} depth={depth} ctx={ctx} />
-                <MetaChips branch={worktree?.branch ?? null} directory={agent?.cwd ?? null} hostId={reference.hostId} ctx={ctx} />
+                {branchText}
+                <MetaChips directory={agent?.cwd ?? null} hostId={reference.hostId} ctx={ctx} />
                 {iconBadge}
                 {pins}
                 {/* Centred in the title's line box, like `PinnedProjectChip` and `WorktreeMark`: this row is
@@ -812,20 +826,11 @@ export const AgentRow = memo(function AgentRow({
           );
         } else {
           const project = pinnedProject(node, depth, ctx);
-          const branchText = worktree && badge && showFullBadge ? <WorktreeBranchText info={worktree} spec={badge} p={p} /> : null;
           const terminals = ownWorkspace && hasTerminalChips(ownWorkspace, ctx);
-          // An agent row knows its working folder and host; the branch belongs to its workspace, which
-          // this row does not read, so the worktree badge still says it when there is one.
-          const meta = (
-            <MetaChips
-              branch={showFullBadge ? null : (worktree?.branch ?? null)}
-              directory={agent?.cwd ?? null}
-              hostId={reference.hostId}
-              ctx={ctx}
-            />
-          );
+          // The agent's own working folder and host; the branch comes from the checkout it runs in.
+          const meta = <MetaChips directory={agent?.cwd ?? null} hostId={reference.hostId} ctx={ctx} />;
           const sub =
-            layout === "two-line" && (project || branchText || foreign || ownDiff || terminals || agent?.cwd) ? (
+            layout === "two-line" && (project || branchText || foreign || ownDiff || terminals || agent?.cwd || ctx.hostLabel(reference.hostId)) ? (
               <SubLine
                 left={<>{layout === "two-line" ? <FlatProjectChip projectKey={agentWsKey ? ctx.workspaceProject.get(agentWsKey) : null} depth={depth} ctx={ctx} /> : null}{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{foreign}{branchText}{meta}</>}
                 right={

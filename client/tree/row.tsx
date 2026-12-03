@@ -39,16 +39,15 @@ export function ForeignProjectChip({ projectKey, ctx }: { projectKey: string; ct
 }
 
 /**
- * Where a row works: its branch, its folder and the host it lives on, as Paseo's own sidebar shows them.
+ * Where a row works: its folder and the host it lives on, as Paseo's own sidebar shows them. The
+ * branch is drawn by WorktreeBranchText or BranchLine, which read it from the git scan.
  * The host takes a colour from the theme's palette by hashing its name, so each host keeps one colour.
  */
 export function MetaChips({
-  branch,
   directory,
   hostId,
   ctx,
 }: {
-  branch: string | null;
   directory: string | null;
   hostId: string;
   ctx: Ctx;
@@ -60,14 +59,6 @@ export function MetaChips({
   const text = { fontSize: 11, lineHeight: 16, flexShrink: 1 };
   return (
     <>
-      {branch ? (
-        <View style={chip}>
-          <Icon name="GitBranch" size={11} color={ctx.p.muted} />
-          <Text numberOfLines={1} style={{ ...text, color: ctx.p.muted }}>
-            {branch}
-          </Text>
-        </View>
-      ) : null}
       {folder ? (
         <View style={chip}>
           <Icon name="Folder" size={11} color={ctx.p.muted} />

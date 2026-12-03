@@ -110,7 +110,7 @@ import {
   type Ctx,
 } from "./tree/context";
 import { Node, PinnedTreeRow } from "./tree/node";
-import { HostHeader, ProjectBlock, StartChatRow } from "./tree/project";
+import { HostHeader, ProjectBlock } from "./tree/project";
 
 /** Group keys → member keys, plus a key → ref lookup. */
 function index<Ref extends { key: string }>(
@@ -509,22 +509,6 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       .map((node) => ({ node, group: rootGroup(projectOf.get(node.key)!) }));
   }, [blocks, settings.projectGrouping, settings.sortMode, nodeMeta, rootGroup, levelPinOrder]);
 
-  /** Projects with nothing to draw: their header was their only row, and with it the new-session entry. */
-  const flatEmptyProjects = useMemo(() => {
-    if (flatRows === null) return null;
-    return blocks
-      // Rows moved to the pinned section still belong here, so the project is not empty for them.
-      .filter(
-        (block) =>
-          block.roots.length === 0 &&
-          (block.idle?.length ?? 0) === 0 &&
-          // A project whose sessions sit under another project's root (a pointer) is not empty: its
-          // rows are on screen, just somewhere else in the tree.
-          (block.pointers?.length ?? 0) === 0 &&
-          !(block as { movedOut?: number }).movedOut,
-      )
-      .map((block) => block.projectKey);
-  }, [flatRows, blocks]);
 
   // Top-level rows where nothing, the row's own agent or any below it, was active for the set days.
   const olderRoots = useMemo(() => {
@@ -1112,7 +1096,12 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       isGroupOpen: collapse.isGroupOpen,
       toggleGroup: collapse.toggleGroup,
       isLevelPinned,
-      toggleLevelPin: collapse.toggleLevelPin,
+      // A flat list has no project level to pin within, so the level pin puts the row in the pinned
+      // section, which is what a top-level row's pin means there.
+      toggleLevelPin:
+        settings.projectGrouping === "flat"
+          ? (key: string) => collapse.setTopPinned([key], !topPinSet.has(key))
+          : collapse.toggleLevelPin,
       isTopPinned,
       setTopPinned: collapse.setTopPinned,
       isChatProject,
@@ -1305,16 +1294,10 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
               depth={0}
               place={null}
               trailContinues={NO_TRAIL}
-              trailLast={i === flatRows.length - 1 && (flatEmptyProjects?.length ?? 0) === 0}
+              trailLast={i === flatRows.length - 1}
               ctx={ctx}
             />
           ))}
-          {/* A project with no rows at all kept its only entry point in its header; in a flat list it
-              gets this one, so it stays reachable. */}
-          {(flatEmptyProjects ?? []).map((key) => {
-            const reference = ctx.projectRefs.get(key);
-            return reference ? <StartChatRow key={key} reference={reference} nameProject ctx={ctx} /> : null;
-          })}
           </>
         )
         : blocks.map((project, i) => {

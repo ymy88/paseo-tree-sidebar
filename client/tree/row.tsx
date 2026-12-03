@@ -105,7 +105,10 @@ export function FlatProjectChip({ projectKey, depth, ctx }: { projectKey: string
       style={{ flexShrink: 1, minWidth: 0 }}
     >
       <View style={{ height: ctx.g.titleLine, justifyContent: "center" }}>
-        <ForeignProjectChip projectKey={projectKey} ctx={ctx} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 1, minWidth: 0 }}>
+          <Icon name="FolderTree" size={11} color={ctx.p.muted} />
+          <ForeignProjectChip projectKey={projectKey} ctx={ctx} />
+        </View>
       </View>
     </Pressable>
   );

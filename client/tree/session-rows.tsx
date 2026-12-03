@@ -478,7 +478,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
           const sub =
             layout === "two-line" && (project || ws.branch || ws.directory || hasDiff || hasTerminalChips(node.key, ctx)) ? (
               <SubLine
-                left={<>{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{branchText}{meta}{layout === "two-line" ? <FlatProjectChip projectKey={ctx.workspaceProject.get(node.key)} depth={depth} ctx={ctx} /> : null}</>}
+                left={<>{layout === "two-line" ? <FlatProjectChip projectKey={ctx.workspaceProject.get(node.key)} depth={depth} ctx={ctx} /> : null}{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{branchText}{meta}</>}
                 right={
                   <>
                     <TerminalChips workspaceKey={node.key} height={SUB_LINE} ctx={ctx} />
@@ -815,7 +815,7 @@ export const AgentRow = memo(function AgentRow({
           const sub =
             layout === "two-line" && (project || branchText || foreign || ownDiff || terminals || agent?.cwd) ? (
               <SubLine
-                left={<>{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{foreign}{branchText}{meta}{layout === "two-line" ? <FlatProjectChip projectKey={agentWsKey ? ctx.workspaceProject.get(agentWsKey) : null} depth={depth} ctx={ctx} /> : null}</>}
+                left={<>{layout === "two-line" ? <FlatProjectChip projectKey={agentWsKey ? ctx.workspaceProject.get(agentWsKey) : null} depth={depth} ctx={ctx} /> : null}{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{foreign}{branchText}{meta}</>}
                 right={
                   <>
                     {ownWorkspace ? <TerminalChips workspaceKey={ownWorkspace} height={SUB_LINE} ctx={ctx} /> : null}

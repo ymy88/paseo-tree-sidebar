@@ -33,7 +33,8 @@ import { workspaceCustomTitle, workspaceRowLabel } from "../workspace-naming";
 import { type BranchBelow, type Ctx, type RunningBadge } from "./context";
 import {
   FlatProjectChip,
-  MetaChips,
+  FolderChip,
+  HostChip,
   ForeignProjectChip,
   PinnedProjectChip,
   ProjectName,
@@ -465,11 +466,12 @@ export const WorkspaceRow = memo(function WorkspaceRow({
                 <FlatProjectChip projectKey={ctx.workspaceProject.get(node.key)} depth={depth} ctx={ctx} />
                 <PinnedProjectChip node={node} depth={depth} ctx={ctx} />
                 {branchText}
-                <MetaChips directory={ws.directory} hostId={reference.hostId} ctx={ctx} />
+                <FolderChip directory={ws.directory} ctx={ctx} />
                 {pins}
                 {iconBadge}
                 <TerminalChips workspaceKey={node.key} ctx={ctx} />
                 {ws.additions !== null && ws.deletions !== null ? <DiffCount additions={ws.additions} deletions={ws.deletions} ctx={ctx} /> : null}
+                <HostChip hostId={reference.hostId} ctx={ctx} />
                 {status}
               </View>
               {worktree && badge && showFullBadge ? <WorktreeBadge info={worktree} spec={badge} p={p} /> : null}
@@ -479,18 +481,20 @@ export const WorkspaceRow = memo(function WorkspaceRow({
           // Minimal: title, pins and status only; the rest is in the card. Two lines: a quiet second
           // line, only when the row has something for it.
           const project = pinnedProject(node, depth, ctx);
-          // Project, branch, folder and host on every row that has them, as Paseo's own sidebar does.
-          const meta = <MetaChips directory={ws.directory} hostId={reference.hostId} ctx={ctx} />;
+          // Project, branch and folder on the left of the second line; the host closes it on the right.
+          const folder = <FolderChip directory={ws.directory} ctx={ctx} />;
+          const host = <HostChip hostId={reference.hostId} ctx={ctx} />;
           const sub =
             layout === "two-line" && (project || branch || ws.directory || ctx.hostLabel(reference.hostId) || hasDiff || hasTerminalChips(node.key, ctx)) ? (
               <SubLine
-                left={<>{layout === "two-line" ? <FlatProjectChip projectKey={ctx.workspaceProject.get(node.key)} depth={depth} ctx={ctx} /> : null}{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{branchText}{meta}</>}
+                left={<>{layout === "two-line" ? <FlatProjectChip projectKey={ctx.workspaceProject.get(node.key)} depth={depth} ctx={ctx} /> : null}{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{branchText}{folder}</>}
                 right={
                   <>
                     <TerminalChips workspaceKey={node.key} height={SUB_LINE} ctx={ctx} />
                     {ws.additions !== null && ws.deletions !== null ? (
                       <DiffCount additions={ws.additions} deletions={ws.deletions} short lineHeight={SUB_LINE} ctx={ctx} />
                     ) : null}
+                    {host}
                   </>
                 }
               />
@@ -809,7 +813,7 @@ export const AgentRow = memo(function AgentRow({
                 <FlatProjectChip projectKey={agentWsKey ? ctx.workspaceProject.get(agentWsKey) : null} depth={depth} ctx={ctx} />
                 <PinnedProjectChip node={node} depth={depth} ctx={ctx} />
                 {branchText}
-                <MetaChips directory={agent?.cwd ?? null} hostId={reference.hostId} ctx={ctx} />
+                <FolderChip directory={agent?.cwd ?? null} ctx={ctx} />
                 {iconBadge}
                 {pins}
                 {/* Centred in the title's line box, like `PinnedProjectChip` and `WorktreeMark`: this row is
@@ -819,6 +823,7 @@ export const AgentRow = memo(function AgentRow({
                 ) : null}
                 {ownWorkspace ? <TerminalChips workspaceKey={ownWorkspace} ctx={ctx} /> : null}
                 {ownDiff ? <DiffCount additions={ownDiff.additions} deletions={ownDiff.deletions} ctx={ctx} /> : null}
+                <HostChip hostId={reference.hostId} ctx={ctx} />
                 {status}
               </View>
               {worktree && badge && showFullBadge ? <WorktreeBadge info={worktree} spec={badge} p={p} /> : null}
@@ -827,16 +832,18 @@ export const AgentRow = memo(function AgentRow({
         } else {
           const project = pinnedProject(node, depth, ctx);
           const terminals = ownWorkspace && hasTerminalChips(ownWorkspace, ctx);
-          // The agent's own working folder and host; the branch comes from the checkout it runs in.
-          const meta = <MetaChips directory={agent?.cwd ?? null} hostId={reference.hostId} ctx={ctx} />;
+          // The agent's own working folder; the branch comes from the checkout it runs in.
+          const folder = <FolderChip directory={agent?.cwd ?? null} ctx={ctx} />;
+          const host = <HostChip hostId={reference.hostId} ctx={ctx} />;
           const sub =
             layout === "two-line" && (project || branchText || foreign || ownDiff || terminals || agent?.cwd || ctx.hostLabel(reference.hostId)) ? (
               <SubLine
-                left={<>{layout === "two-line" ? <FlatProjectChip projectKey={agentWsKey ? ctx.workspaceProject.get(agentWsKey) : null} depth={depth} ctx={ctx} /> : null}{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{foreign}{branchText}{meta}</>}
+                left={<>{layout === "two-line" ? <FlatProjectChip projectKey={agentWsKey ? ctx.workspaceProject.get(agentWsKey) : null} depth={depth} ctx={ctx} /> : null}{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{foreign}{branchText}{folder}</>}
                 right={
                   <>
                     {ownWorkspace ? <TerminalChips workspaceKey={ownWorkspace} height={SUB_LINE} ctx={ctx} /> : null}
                     {ownDiff ? <DiffCount additions={ownDiff.additions} deletions={ownDiff.deletions} short lineHeight={SUB_LINE} ctx={ctx} /> : null}
+                    {host}
                   </>
                 }
               />

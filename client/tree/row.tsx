@@ -38,46 +38,33 @@ export function ForeignProjectChip({ projectKey, ctx }: { projectKey: string; ct
   );
 }
 
-/**
- * Where a row works: its folder and the host it lives on, as Paseo's own sidebar shows them. The
- * branch is drawn by WorktreeBranchText or BranchLine, which read it from the git scan.
- * The host takes a colour from the theme's palette by hashing its name, so each host keeps one colour.
- */
-export function MetaChips({
-  directory,
-  hostId,
-  ctx,
-}: {
-  directory: string | null;
-  hostId: string;
-  ctx: Ctx;
-}) {
-  const host = ctx.hostLabel(hostId);
+/** The folder a row works in: the last segment of its directory, as Paseo's own sidebar names it. */
+export function FolderChip({ directory, ctx }: { directory: string | null; ctx: Ctx }) {
   const folder = directory ? (directory.split(/[\\/]/).filter(Boolean).pop() ?? null) : null;
-  const tone = hostColor(ctx.p, hostId);
-  const chip = { flexDirection: "row" as const, alignItems: "center" as const, gap: 3, flexShrink: 1, minWidth: 0 };
-  const text = { fontSize: 11, lineHeight: 16, flexShrink: 1 };
+  if (!folder) return null;
   return (
-    <>
-      {folder ? (
-        <View style={chip}>
-          <Icon name="Folder" size={11} color={ctx.p.muted} />
-          <Text numberOfLines={1} style={{ ...text, color: ctx.p.muted }}>
-            {folder}
-          </Text>
-        </View>
-      ) : null}
-      {host ? (
-        <View style={chip}>
-          {/* The colour sits on the icon: these hues are tuned for bars and icons (3:1), and five of the
-              eight fall under the 4.5:1 a small label needs on a light surface. */}
-          <Icon name="Server" size={11} color={tone} />
-          <Text numberOfLines={1} style={{ ...text, color: ctx.p.muted }}>
-            {host}
-          </Text>
-        </View>
-      ) : null}
-    </>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 1, minWidth: 0 }}>
+      <Icon name="Folder" size={11} color={ctx.p.muted} />
+      <Text numberOfLines={1} style={{ fontSize: 11, lineHeight: 16, flexShrink: 1, color: ctx.p.muted }}>
+        {folder}
+      </Text>
+    </View>
+  );
+}
+
+/** The host a row runs on, at the right end of its second line. Undefined while only one is connected. */
+export function HostChip({ hostId, ctx }: { hostId: string; ctx: Ctx }) {
+  const host = ctx.hostLabel(hostId);
+  if (!host) return null;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 0 }}>
+      {/* The colour sits on the icon: these hues are tuned for bars and icons (3:1), and five of the
+          eight fall under the 4.5:1 a small label needs on a light surface. */}
+      <Icon name="Server" size={11} color={hostColor(ctx.p, hostId)} />
+      <Text numberOfLines={1} style={{ fontSize: 11, lineHeight: 16, color: ctx.p.muted }}>
+        {host}
+      </Text>
+    </View>
   );
 }
 

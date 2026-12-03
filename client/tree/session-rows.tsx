@@ -456,6 +456,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
                 {title}
                 <FlatProjectChip projectKey={ctx.workspaceProject.get(node.key)} depth={depth} ctx={ctx} />
                 <PinnedProjectChip node={node} depth={depth} ctx={ctx} />
+                <MetaChips branch={branch} directory={ws.directory} hostId={reference.hostId} ctx={ctx} />
                 {pins}
                 {iconBadge}
                 <TerminalChips workspaceKey={node.key} ctx={ctx} />
@@ -514,11 +515,6 @@ export const WorkspaceRow = memo(function WorkspaceRow({
             <View style={{ flex: 1, minWidth: 0, gap: g.lineGap }}>
               {body}
               <BranchesBelow branches={ctx.branchesBelow(node.key)} open={open} ctx={ctx} />
-              {layout === "single" ? (
-                <View style={{ flexDirection: "row", alignItems: "center", height: g.titleLine, gap: 6 }}>
-                  <MetaChips branch={branch} directory={ws.directory} hostId={reference.hostId} ctx={ctx} />
-                </View>
-              ) : null}
             </View>
           </>
         );
@@ -785,6 +781,7 @@ export const AgentRow = memo(function AgentRow({
                 {title}
                 <FlatProjectChip projectKey={agentWsKey ? ctx.workspaceProject.get(agentWsKey) : null} depth={depth} ctx={ctx} />
                 <PinnedProjectChip node={node} depth={depth} ctx={ctx} />
+                <MetaChips branch={worktree?.branch ?? null} directory={agent?.cwd ?? null} hostId={reference.hostId} ctx={ctx} />
                 {iconBadge}
                 {pins}
                 {/* Centred in the title's line box, like `PinnedProjectChip` and `WorktreeMark`: this row is

@@ -514,7 +514,15 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     if (flatRows === null) return null;
     return blocks
       // Rows moved to the pinned section still belong here, so the project is not empty for them.
-      .filter((block) => block.roots.length === 0 && (block.idle?.length ?? 0) === 0 && !(block as { movedOut?: number }).movedOut)
+      .filter(
+        (block) =>
+          block.roots.length === 0 &&
+          (block.idle?.length ?? 0) === 0 &&
+          // A project whose sessions sit under another project's root (a pointer) is not empty: its
+          // rows are on screen, just somewhere else in the tree.
+          (block.pointers?.length ?? 0) === 0 &&
+          !(block as { movedOut?: number }).movedOut,
+      )
       .map((block) => block.projectKey);
   }, [flatRows, blocks]);
 

@@ -480,7 +480,9 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     if (agents.size === 0 && pinnedWorkspaces.length === 0) return fullBlocks;
     const workspaces = new Set(pinnedWorkspaces.map((r) => r.key));
     const moved = (node: TreeNode) =>
-      node.kind === "workspace" ? workspaces.has(node.key) || (node.agentKey !== null && agents.has(node.agentKey)) : agents.has(node.key);
+      node.kind === "workspace"
+        ? workspaces.has(node.key) || agents.has(node.key) || (node.agentKey !== null && agents.has(node.agentKey))
+        : agents.has(node.key);
     return fullBlocks.map((b) => {
       const roots = b.roots.filter((node) => !moved(node));
       return roots.length === b.roots.length ? b : { ...b, roots, movedOut: b.roots.length - roots.length };
@@ -1102,6 +1104,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
         settings.projectGrouping === "flat"
           ? (key: string) => collapse.setTopPinned([key], !topPinSet.has(key))
           : collapse.toggleLevelPin,
+      topPinSet,
       isTopPinned,
       setTopPinned: collapse.setTopPinned,
       isChatProject,

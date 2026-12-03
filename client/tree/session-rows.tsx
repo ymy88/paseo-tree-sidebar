@@ -278,15 +278,20 @@ export const WorkspaceRow = memo(function WorkspaceRow({
         icon: rowSelected ? "Square" : "CheckSquare",
         onPress: () => ctx.toggleSelectRow(node.key, true),
       },
-      {
-        id: "pin",
-        label: rowPinned ? te("unpin") : te("pin"),
-        icon: rowPinned ? "PinOff" : "Pin",
-        separatorBefore: true,
-        onPress: togglePin,
-      },
-      // A flat list has one pin, already in the menu above as Pin/Unpin.
-      ...(ctx.settings.projectGrouping === "flat" ? [] : [levelPinItem(node.key, ctx, te)]),
+      // One pin. In a flat list the level pin is the top pin and is also the hover button, so this
+      // item would only repeat it; grouped, the two are different scopes and both stay.
+      ...(ctx.settings.projectGrouping === "flat"
+        ? []
+        : [
+            {
+              id: "pin",
+              label: rowPinned ? te("unpin") : te("pin"),
+              icon: rowPinned ? "PinOff" : "Pin",
+              separatorBefore: true,
+              onPress: togglePin,
+            } as ContextMenuItem,
+          ]),
+      levelPinItem(node.key, ctx, te),
     ];
     const unread = ctx.unreadUnder(node.key);
     if (unread.length > 0) {
@@ -642,15 +647,20 @@ export const AgentRow = memo(function AgentRow({
         icon: rowSelected ? "Square" : "CheckSquare",
         onPress: () => ctx.toggleSelectRow(node.key, true),
       },
-      {
-        id: "pin",
-        label: pinned ? te("unpin") : te("pin"),
-        icon: pinned ? "PinOff" : "Pin",
-        separatorBefore: true,
-        onPress: togglePin,
-      },
-      // A flat list has one pin, already in the menu above as Pin/Unpin.
-      ...(ctx.settings.projectGrouping === "flat" ? [] : [levelPinItem(node.key, ctx, te)]),
+      // One pin. In a flat list the level pin is the top pin and is also the hover button, so this
+      // item would only repeat it; grouped, the two are different scopes and both stay.
+      ...(ctx.settings.projectGrouping === "flat"
+        ? []
+        : [
+            {
+              id: "pin",
+              label: pinned ? te("unpin") : te("pin"),
+              icon: pinned ? "PinOff" : "Pin",
+              separatorBefore: true,
+              onPress: togglePin,
+            } as ContextMenuItem,
+          ]),
+      levelPinItem(node.key, ctx, te),
     ];
     const unread = ctx.unreadUnder(node.key);
     if (unread.length > 0) {

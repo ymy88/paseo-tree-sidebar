@@ -1313,7 +1313,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
               gets this one, so it stays reachable. */}
           {(flatEmptyProjects ?? []).map((key) => {
             const reference = ctx.projectRefs.get(key);
-            return reference ? <StartChatRow key={key} reference={reference} ctx={ctx} /> : null;
+            return reference ? <StartChatRow key={key} reference={reference} nameProject ctx={ctx} /> : null;
           })}
           </>
         )

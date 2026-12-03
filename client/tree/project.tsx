@@ -25,7 +25,7 @@ import {
   IDLE_CONTINUES,
   EMPTY_MID_TRAIL,
 } from "./context";
-import { ProjectName, DragItem, Row, titleStyle, Glyph, useDragSource } from "./row";
+import { ProjectName, DragItem, Row, titleStyle, Glyph, ForeignProjectChip, useDragSource } from "./row";
 import { ArchiveButton } from "../archive";
 import { Node } from "./node";
 
@@ -302,7 +302,16 @@ export function PointedAgentRow({ agentKey, ctx }: { agentKey: string; ctx: Ctx 
 }
 
 /** The one row of a project with no sessions: opens Paseo's new workspace screen for it. */
-export function StartChatRow({ reference, ctx }: { reference: ProjectRef; ctx: Ctx }) {
+export function StartChatRow({
+  reference,
+  nameProject = false,
+  ctx,
+}: {
+  reference: ProjectRef;
+  /** Name the project on the row. A flat list has no header above it to do that. */
+  nameProject?: boolean;
+  ctx: Ctx;
+}) {
   const { t } = useTranslation(sidebarText);
   const { p } = ctx;
   return (
@@ -313,6 +322,11 @@ export function StartChatRow({ reference, ctx }: { reference: ProjectRef; ctx: C
           <Text numberOfLines={1} style={{ ...titleStyle(ctx, hovered), color: hovered ? p.foreground : p.muted }}>
             {t("startChat")}
           </Text>
+          {nameProject ? (
+            <View style={{ height: ctx.g.titleLine, justifyContent: "center", flexShrink: 1, minWidth: 0 }}>
+              <ForeignProjectChip projectKey={reference.key} ctx={ctx} />
+            </View>
+          ) : null}
         </>
       )}
     </Row>

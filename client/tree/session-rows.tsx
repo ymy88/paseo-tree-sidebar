@@ -478,7 +478,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
           const sub =
             layout === "two-line" && (project || ws.branch || ws.directory || hasDiff || hasTerminalChips(node.key, ctx)) ? (
               <SubLine
-                left={<>{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{branchText}{meta}</>}
+                left={<>{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{branchText}{meta}{layout === "two-line" ? <FlatProjectChip projectKey={ctx.workspaceProject.get(node.key)} depth={depth} ctx={ctx} /> : null}</>}
                 right={
                   <>
                     <TerminalChips workspaceKey={node.key} height={SUB_LINE} ctx={ctx} />
@@ -493,7 +493,9 @@ export const WorkspaceRow = memo(function WorkspaceRow({
             <>
               <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
                 {title}
-                <FlatProjectChip projectKey={ctx.workspaceProject.get(node.key)} depth={depth} ctx={ctx} />
+                {layout === "two-line" ? null : (
+                  <FlatProjectChip projectKey={ctx.workspaceProject.get(node.key)} depth={depth} ctx={ctx} />
+                )}
                 {pins}
                 {/* "Same checkout as above" is one small icon: it stays beside the title like the pins. */}
                 {layout === "two-line" ? iconBadge : null}
@@ -813,7 +815,7 @@ export const AgentRow = memo(function AgentRow({
           const sub =
             layout === "two-line" && (project || branchText || foreign || ownDiff || terminals || agent?.cwd) ? (
               <SubLine
-                left={<>{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{foreign}{branchText}{meta}</>}
+                left={<>{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{foreign}{branchText}{meta}{layout === "two-line" ? <FlatProjectChip projectKey={agentWsKey ? ctx.workspaceProject.get(agentWsKey) : null} depth={depth} ctx={ctx} /> : null}</>}
                 right={
                   <>
                     {ownWorkspace ? <TerminalChips workspaceKey={ownWorkspace} height={SUB_LINE} ctx={ctx} /> : null}
@@ -826,7 +828,9 @@ export const AgentRow = memo(function AgentRow({
             <>
               <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
                 {title}
-                <FlatProjectChip projectKey={agentWsKey ? ctx.workspaceProject.get(agentWsKey) : null} depth={depth} ctx={ctx} />
+                {layout === "two-line" ? null : (
+                  <FlatProjectChip projectKey={agentWsKey ? ctx.workspaceProject.get(agentWsKey) : null} depth={depth} ctx={ctx} />
+                )}
                 {layout === "two-line" ? iconBadge : null}
                 {pins}
                 {status}

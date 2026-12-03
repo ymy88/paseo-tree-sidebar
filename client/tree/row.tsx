@@ -197,8 +197,8 @@ export const Connectors = memo(function Connectors({ ctx }: { ctx: Ctx }) {
   const color = ctx.p.guide;
   const { g } = ctx;
   const own = g.clampedDepth(continues.length);
-  // A pinned top row has no project header above it to connect to.
-  if (ctx.pinnedScope && continues.length === 0) return null;
+  // A pinned top row, and every top row of a flat list, has no project header above it to connect to.
+  if ((ctx.pinnedScope || ctx.settings.projectGrouping === "flat") && continues.length === 0) return null;
   const x = (column: number) => g.connectorX(column) - 0.5;
   // The elbow reaches to just short of the row's leading slot.
   const tick = Math.max(4, g.slotX(own) - g.connectorX(own) - 2);

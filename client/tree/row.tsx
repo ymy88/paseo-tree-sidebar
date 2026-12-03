@@ -88,7 +88,7 @@ export function MetaChips({
 export function FlatProjectChip({ projectKey, depth, ctx }: { projectKey: string | null | undefined; depth: number; ctx: Ctx }) {
   const reference = projectKey ? ctx.projectRefs.get(projectKey) : undefined;
   // Only a top-level row needs it: a nested row sits inside its parent, which already named the project.
-  if (!reference || !projectKey || depth > 0 || ctx.settings.projectGrouping !== "flat" || ctx.pinnedScope) return null;
+  if (!reference || !projectKey || depth > 0 || ctx.settings.projectGrouping !== "flat") return null;
   return (
     <Pressable
       accessibilityRole="button"
@@ -107,7 +107,10 @@ export function FlatProjectChip({ projectKey, depth, ctx }: { projectKey: string
 
 /** The project a pinned leaf row names (see `PinnedProjectChip`); undefined elsewhere. */
 export function pinnedProject(node: TreeNode, depth: number, ctx: Ctx): string | undefined {
-  if (!ctx.pinnedScope || depth > 0 || node.children.length > 0) return undefined;
+  // A flat list names the project on every row already (see `FlatProjectChip`), pinned or not.
+  if (!ctx.pinnedScope || ctx.settings.projectGrouping === "flat" || depth > 0 || node.children.length > 0) {
+    return undefined;
+  }
   const workspace = node.kind === "workspace" ? node.key : ctx.agentWorkspace.get(node.key);
   return workspace ? ctx.workspaceProject.get(workspace) : undefined;
 }

@@ -511,11 +511,17 @@ export function HoverActions({ items, unpin, ctx }: { items: readonly ContextMen
 }
 
 /** The menu item that pins a row within its level, or unpins it. */
-export function levelPinItem(nodeKey: string, ctx: Ctx, te: (key: "pinLevel" | "unpinLevel") => string): ContextMenuItem {
-  const pinned = ctx.isLevelPinned(nodeKey);
+export function levelPinItem(
+  nodeKey: string,
+  ctx: Ctx,
+  te: (key: "pin" | "unpin" | "pinLevel" | "unpinLevel") => string,
+): ContextMenuItem {
+  // In a flat list this item is the top pin: there is no level to pin within.
+  const flat = ctx.settings.projectGrouping === "flat";
+  const pinned = flat ? ctx.isTopPinned(resolvePinKey(nodeKey, ctx)) : ctx.isLevelPinned(nodeKey);
   return {
     id: "level-pin",
-    label: pinned ? te("unpinLevel") : te("pinLevel"),
+    label: pinned ? te(flat ? "unpin" : "unpinLevel") : te(flat ? "pin" : "pinLevel"),
     icon: pinned ? "PinOff" : "Pin",
     onPress: () => ctx.toggleLevelPin(nodeKey),
   };
@@ -652,4 +658,10 @@ export function useDragSource(target: DragTarget | null, ctx: Ctx) {
         : {},
     [target],
   );
+}
+
+/** The key the pinned section moves this row by: a workspace row's carrier agent, else the row. */
+function resolvePinKey(key: string, ctx: Ctx): string {
+  const node = ctx.nodeByKey.get(key);
+  return node?.kind === "workspace" && node.agentKey ? node.agentKey : key;
 }

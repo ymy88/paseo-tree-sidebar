@@ -137,6 +137,8 @@ const visibleAgent = (a: PluginAgentSnapshot) => !a.background;
 const NO_TRAIL: readonly boolean[] = [];
 /** A flat list draws every project's rows, so folding is not in effect there. */
 const ALWAYS_OPEN = () => true;
+/** No level pins in a flat list. */
+const NO_LEVEL_PINS: ReadonlyMap<string, number> = new Map();
 
 export function NestedSidebar(view: PluginSidebarViewProps) {
   // The free chat folder is a project like the others, drawn as "General" (see `isChatProject`).
@@ -446,9 +448,14 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     [allBlocks, savedOrder, rootOf, chatOrderKeys],
   );
   // Rows pinned within their level go first among their siblings (pin order, or the manual order).
+  // A flat list has no level to pin within, so pins saved for a level are ignored there rather than
+  // silently hoisting rows nobody can unpin from the row itself.
   const levelPinOrder = useMemo(
-    () => new Map(collapse.state.levelPins.map((key, i) => [key, i] as const)),
-    [collapse.state.levelPins],
+    () =>
+      settings.projectGrouping === "flat"
+        ? NO_LEVEL_PINS
+        : new Map(collapse.state.levelPins.map((key, i) => [key, i] as const)),
+    [collapse.state.levelPins, settings.projectGrouping],
   );
   const isLevelPinned = useCallback((key: string) => levelPinOrder.has(key), [levelPinOrder]);
   const topPinSet = useMemo(() => new Set(collapse.state.topPins), [collapse.state.topPins]);

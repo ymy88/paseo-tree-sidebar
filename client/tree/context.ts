@@ -118,6 +118,8 @@ export interface Ctx {
   subagents: ProviderSubagents;
   agentWorkspace: ReadonlyMap<string, string>;
   workspaceProject: ReadonlyMap<string, string>;
+  /** Every node by key, for resolving a row to the key the pinned section uses. */
+  nodeByKey: ReadonlyMap<string, TreeNode>;
   /** Open terminals and scripts per workspace key; absent when it has none. */
   workspaceTerminals: TerminalIndex;
   /** Aggregated descendant running/active/urgency summaries computed once at top level; rows read

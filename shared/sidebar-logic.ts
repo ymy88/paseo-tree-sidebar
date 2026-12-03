@@ -61,6 +61,9 @@ export function computeActivePath(
   const ancestorProjects = new Set<string>();
   const ancestorNodes = new Set<string>();
   let activeNodeKey: string | null = null;
+  // An agent with no row of its own (a further root agent of a workspace) leaves its workspace's
+  // row active, as if no agent were focused.
+  if (activeAgentKey && !hasAgentRow(blocks, activeAgentKey)) activeAgentKey = null;
 
   const walk = (node: TreeNode): boolean => {
     if (matchesActiveNode(node, activeWorkspaceKey, activeAgentKey)) {
@@ -85,6 +88,12 @@ export function computeActivePath(
     if (hit) ancestorProjects.add(project.projectKey);
   }
   return { activeNodeKey, ancestorProjects, ancestorNodes };
+}
+
+function hasAgentRow(blocks: readonly ProjectTree[], agentKey: string): boolean {
+  const walk = (nodes: readonly TreeNode[]): boolean =>
+    nodes.some((n) => (n.kind === "agent" ? n.key : n.agentKey) === agentKey || walk(n.children));
+  return blocks.some((block) => walk(block.roots));
 }
 
 /**

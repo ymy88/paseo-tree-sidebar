@@ -120,17 +120,11 @@ export const WorkspaceRow = memo(function WorkspaceRow({
   const summary = useKeyed(ctx.descendantSummary, node.key);
   const hasActiveDescendants = summary?.hasActiveDescendants ?? false;
   const below: Bucket = !open ? (summary?.urgentBelow ?? "done") : "done";
-  // The row stands for the workspace's first root agent and opens it: opening the workspace would
-  // restore whichever tab was focused last, often a sub-agent's chat. With no agent it is an
+  // The row stands for the whole workspace: it opens the workspace (Paseo restores its last tab)
+  // and is active whenever the focused agent has no row of its own here. With no agent it is an
   // empty-workspace row, the one kind of row that is not an agent.
   const rootAgent = node.agentKey ? ctx.agentRefs.get(node.agentKey) : undefined;
-  const activeAgent = ctx.view.active.agent?.key ?? null;
-  const inWorkspace = ctx.view.active.workspace?.key === node.key;
-  const active = rootAgent
-    ? activeAgent
-      ? activeAgent === rootAgent.key
-      : inWorkspace
-    : inWorkspace && !activeAgent;
+  const active = ctx.activePath.activeNodeKey === node.key;
   const root = useAgent(rootAgent ?? node.key, (a) => ({
     provider: a.provider,
     title: a.title,
@@ -140,7 +134,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
   // One name per row: the workspace's own title when it has one (usually the better, AI-made
   // one), else the agent's name, else the name Paseo derives. Renaming here sets both.
   const label = ws
-    ? workspaceRowLabel({ customTitle: ws.customTitle, name: ws.label, singleAgent: !!rootAgent, agentTitle: root?.title })
+    ? workspaceRowLabel({ customTitle: ws.customTitle, name: ws.label, singleAgent: !!rootAgent && agentsIn(ctx, node.key) === 1, agentTitle: root?.title })
     : undefined;
   // Pinned on the agent; a workspace pinned before pins moved to agents still counts.
   const rowPinned = ws ? (rootAgent ? ctx.isTopPinned(rootAgent.key) || ws.pinned : ws.pinned) : false;
@@ -180,10 +174,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
     }
     Promise.all(work).catch(() => toast.error(te("pinFailed")));
   };
-  const open_ = () =>
-    rootAgent
-      ? ctx.view.navigation.openAgent(rootAgent)
-      : reference && ctx.view.navigation.openWorkspace(reference);
+  const open_ = () => reference && ctx.view.navigation.openWorkspace(reference);
   const canArchive = ws ? (rootAgent ? !root?.activeTurn : ws.indicator !== "running") && !hasActiveDescendants : false;
   // A worktree goes only when no session runs in it or under its row.
   const canCleanUp = ws ? ws.indicator !== "running" && !root?.activeTurn && !hasActiveDescendants : false;
@@ -984,4 +975,11 @@ function CardTerminals({ workspaceKey, ctx }: { workspaceKey: string | null; ctx
       <TerminalChips workspaceKey={workspaceKey} height={17} ctx={ctx} />
     </View>
   );
+}
+
+/** How many agents run in a workspace; the row takes the agent's name only when it is the only one. */
+function agentsIn(ctx: Ctx, workspace: string): number {
+  let n = 0;
+  for (const w of ctx.agentWorkspace.values()) if (w === workspace) n++;
+  return n;
 }

@@ -100,18 +100,19 @@ test("depth follows parentage only, at any depth and across workspaces", () => {
   ]);
 });
 
-test("several root agents in a workspace are rows side by side; the first carries the workspace", () => {
+test("several root agents in a workspace make one row; the first carries it, what any started nests below", () => {
   const tree = buildTree(
     input({
       workspaces: [["w", "p"]],
       agents: [
         ["x", "w"],
         ["y", "w", "gone"],
+        ["z", "w", "y"],
       ],
     }),
   );
-  // "y" names a parent that is gone, so it is a root too.
-  assert.deepEqual(shape(tree[0].roots), ["w:w", "a:y"]);
+  // "y" names a parent that is gone, so it is a root too: a tab of "w", not a row.
+  assert.deepEqual(shape(tree[0].roots), [{ "w:w": ["a:z"] }]);
   const first = tree[0].roots[0];
   assert.equal(first.kind === "workspace" && first.agentKey, "x");
 });

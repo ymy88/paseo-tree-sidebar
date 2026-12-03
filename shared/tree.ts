@@ -7,7 +7,7 @@
 //
 // Every row is an agent. The first root agent of a workspace is drawn as a workspace node with
 // `agentKey` set, so its row also carries what Paseo keeps per workspace (title, pin, diff,
-// worktree); further root agents in the same workspace are plain agent rows beside it. The only
+// worktree); further root agents in the same workspace get no row (they are tabs in it). The only
 // rows that are not agents are workspaces with none: under the agent that created them, or else in
 // their project's idle group.
 
@@ -160,14 +160,14 @@ export function buildTree(input: TreeInput): ProjectTree[] {
     return workspaceRows(workspace)[0];
   }
 
-  /** The workspace's first root agent carries the workspace; any others sit beside it. */
+  /**
+   * One row per workspace. Its first root agent carries the row; the other root agents get no row
+   * of their own (they are tabs inside the workspace), but what they started still nests below.
+   */
   function workspaceRows(workspace: string): TreeNode[] {
-    const [first, ...rest] = rootAgentsOf.get(workspace) ?? [];
-    if (first === undefined) return [{ kind: "workspace", key: workspace, agentKey: null, children: [] }];
-    return [
-      { kind: "workspace", key: workspace, agentKey: first, children: childrenOfAgent(first) },
-      ...rest.map(agentNode),
-    ];
+    const roots = rootAgentsOf.get(workspace) ?? [];
+    if (roots.length === 0) return [{ kind: "workspace", key: workspace, agentKey: null, children: [] }];
+    return [{ kind: "workspace", key: workspace, agentKey: roots[0], children: roots.flatMap(childrenOfAgent) }];
   }
 
   // Top level: workspaces holding a root agent, or holding nothing and claimed by no agent.

@@ -480,14 +480,28 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     if (agents.size === 0 && pinnedWorkspaces.length === 0) return fullBlocks;
     const workspaces = new Set(pinnedWorkspaces.map((r) => r.key));
     const moved = (node: TreeNode) =>
-      node.kind === "workspace"
-        ? workspaces.has(node.key) || agents.has(node.key) || (node.agentKey !== null && agents.has(node.agentKey))
-        : agents.has(node.key);
+      node.kind === "workspace" ? workspaces.has(node.key) || (node.agentKey !== null && agents.has(node.agentKey)) : agents.has(node.key);
     return fullBlocks.map((b) => {
       const roots = b.roots.filter((node) => !moved(node));
       return roots.length === b.roots.length ? b : { ...b, roots, movedOut: b.roots.length - roots.length };
     });
   }, [fullBlocks, topPinSet, pinnedWorkspaces, settings.showPinnedSection, settings.pinnedLeaveProject]);
+
+  /** Every node by key, so a flat level pin can resolve a workspace row to the agent it stands for. */
+  const nodeByKey = useMemo(() => {
+    const map = new Map<string, TreeNode>();
+    const walk = (nodes: readonly TreeNode[]) => {
+      for (const node of nodes) {
+        map.set(node.key, node);
+        walk(node.children);
+      }
+    };
+    for (const block of fullBlocks) {
+      walk(block.roots);
+      for (const node of block.idle ?? []) map.set(node.key, node);
+    }
+    return map;
+  }, [fullBlocks]);
 
   /**
    * Flat view: every project's top rows in one list, newest first, each naming its project because no
@@ -1098,13 +1112,17 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       isGroupOpen: collapse.isGroupOpen,
       toggleGroup: collapse.toggleGroup,
       isLevelPinned,
-      // A flat list has no project level to pin within, so the level pin puts the row in the pinned
-      // section, which is what a top-level row's pin means there.
+      // A flat list has no project level, so its level pin puts the row in the pinned section. That
+      // section keys agents, and a workspace row is moved by its carrier agent, so resolve to that.
       toggleLevelPin:
         settings.projectGrouping === "flat"
-          ? (key: string) => collapse.setTopPinned([key], !topPinSet.has(key))
+          ? (key: string) => {
+              const pinKey = flatPinKey(key, nodeByKey);
+              collapse.setTopPinned([pinKey], !topPinSet.has(pinKey));
+            }
           : collapse.toggleLevelPin,
       topPinSet,
+      nodeByKey,
       isTopPinned,
       setTopPinned: collapse.setTopPinned,
       isChatProject,
@@ -1222,17 +1240,6 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       flashKey: null,
     };
   }, [ctx]);
-  const nodeByKey = useMemo(() => {
-    const map = new Map<string, TreeNode>();
-    const walk = (nodes: readonly TreeNode[]) => {
-      for (const node of nodes) {
-        map.set(node.key, node);
-        walk(node.children);
-      }
-    };
-    for (const block of fullBlocks) walk(block.roots);
-    return map;
-  }, [fullBlocks]);
   const renderPinnedTreeRow = useCallback(
     (nodeKey: string) => {
       const node = nodeByKey.get(nodeKey);
@@ -1349,4 +1356,10 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     />
     </View>
   );
+}
+
+/** The key the pinned section moves a row by: its carrier agent for a workspace row, else the row itself. */
+function flatPinKey(key: string, nodeByKey: ReadonlyMap<string, TreeNode>): string {
+  const node = nodeByKey.get(key);
+  return node?.kind === "workspace" && node.agentKey ? node.agentKey : key;
 }

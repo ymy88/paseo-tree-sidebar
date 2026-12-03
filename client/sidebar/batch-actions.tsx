@@ -7,7 +7,7 @@ import {
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
 import { Icon, Modal, TextInput, copyText, useToast } from "@getpaseo/plugin/client/ui";
-import type { ArchiveTarget } from "../archive";
+import { archiveRow, type ArchiveTarget } from "../archive";
 import type { Palette } from "../look";
 import { sidebarText } from "../sidebar-strings";
 import { requestAndConfirmAiRetitle, type WorkspaceMetadataHandle } from "../../shared/retitle-signal";
@@ -516,15 +516,7 @@ export function BatchArchiveModal({
           continue;
         }
         try {
-          if (target.kind === "workspace") {
-            if (target.rootAgent) {
-              await paseo.agents.ref(target.rootAgent).archive();
-            }
-            const res = await paseo.workspaces.ref(target.ref).archive();
-            if (res.error) throw new Error(res.error);
-          } else {
-            await paseo.agents.ref(target.ref).archive();
-          }
+          await archiveRow(paseo, target);
           for (const emptiedRef of target.emptied.refs) {
             await paseo.workspaces.ref(emptiedRef).archive().catch(() => {});
           }

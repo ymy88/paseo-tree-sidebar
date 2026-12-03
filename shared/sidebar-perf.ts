@@ -1,5 +1,5 @@
 // Pure sidebar performance helpers: coarse activity bucketing and O(N) tree status aggregation.
-import type { ProjectTree, TreeNode } from "./tree";
+import { rowAgents, type ProjectTree, type TreeNode } from "./tree";
 
 export type SidebarBucket = "needs_input" | "failed" | "running" | "attention" | "done";
 
@@ -266,4 +266,38 @@ export function mergeProjectUrgency(
     if (unread) result.set(block.projectKey, "attention");
   }
   return result;
+}
+
+/** What the agents a workspace row stands for are doing, read together. */
+export interface WorkspaceRowStatus {
+  /** Each urgent state at least one of them is in, most urgent first. */
+  readonly buckets: readonly SidebarBucket[];
+  /** True while any of them has a turn running. */
+  readonly activeTurn: boolean;
+}
+
+/** Per workspace row with an agent: the states of its root agents (the row's and its tabs'). */
+export function computeWorkspaceRowStatus(
+  blocks: readonly ProjectTree[],
+  agentStatus: ReadonlyMap<string, AgentStatusEntry>,
+): Map<string, WorkspaceRowStatus> {
+  const out = new Map<string, WorkspaceRowStatus>();
+  const walk = (nodes: readonly TreeNode[]) => {
+    for (const node of nodes) {
+      if (node.kind === "workspace" && node.agentKey !== null) {
+        const entries = rowAgents(node).map((key) => agentStatus.get(key));
+        out.set(node.key, {
+          buckets: URGENT_BUCKETS.filter((b) => entries.some((e) => e?.bucket === b)),
+          activeTurn: entries.some((e) => e?.activeTurn === true),
+        });
+      }
+      walk(node.children);
+    }
+  };
+  for (const block of blocks) walk(block.roots);
+  return out;
+}
+
+export function sameWorkspaceRowStatus(a: WorkspaceRowStatus, b: WorkspaceRowStatus): boolean {
+  return a.activeTurn === b.activeTurn && a.buckets.length === b.buckets.length && a.buckets.every((x, i) => x === b.buckets[i]);
 }

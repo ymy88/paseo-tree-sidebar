@@ -30,11 +30,14 @@ import {
   computeProjectIndex,
   computeProjectPendingPermissions,
   computeProjectUrgency,
+  computeWorkspaceRowStatus,
   mergeProjectUrgency,
   sameDescendantSummary,
+  sameWorkspaceRowStatus,
   shareUnchanged,
   type AgentStatusEntry,
   type NodeDescendantSummary,
+  type WorkspaceRowStatus,
 } from "../shared/sidebar-perf";
 import { palette, worktreeBadge } from "./look";
 import { agentBucket, isAgentTurnActive } from "./marks";
@@ -251,6 +254,10 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
   const sharedSummary = useRef<ReadonlyMap<string, NodeDescendantSummary>>(new Map());
   sharedSummary.current = shareUnchanged(sharedSummary.current, descendantSummary, sameDescendantSummary);
   const summaryStore = useKeyedStore(sharedSummary.current);
+  const workspaceRowStatus = useMemo(() => computeWorkspaceRowStatus(tree, agentStatus), [tree, agentStatus]);
+  const sharedRowStatus = useRef<ReadonlyMap<string, WorkspaceRowStatus>>(new Map());
+  sharedRowStatus.current = shareUnchanged(sharedRowStatus.current, workspaceRowStatus, sameWorkspaceRowStatus);
+  const rowStatusStore = useKeyedStore(sharedRowStatus.current);
   const pendingMap = useMemo(
     () => new Map([...projectPendingPermissions].map((key) => [key, true] as const)),
     [projectPendingPermissions],
@@ -1161,6 +1168,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       workspaceProject,
       workspaceTerminals,
       descendantSummary: summaryStore,
+      workspaceStatus: rowStatusStore,
       projectPendingPermissions: pendingStore,
       projectUrgent: urgentStore,
       backgroundWorkAgentKeys,
@@ -1235,6 +1243,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       workspaceProject,
       workspaceTerminals,
       summaryStore,
+      rowStatusStore,
       pendingStore,
       urgentStore,
       backgroundWorkAgentKeys,

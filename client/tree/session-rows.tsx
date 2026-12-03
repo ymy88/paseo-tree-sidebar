@@ -19,6 +19,7 @@ import {
   agentBucket,
   isAgentTurnActive,
   mostUrgent,
+  URGENT,
   workspaceIndicator,
 } from "../marks";
 import type { Bucket } from "../look";
@@ -118,6 +119,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
   const { t } = useTranslation(sidebarText);
   const { t: te } = useTranslation(extText);
   const summary = useKeyed(ctx.descendantSummary, node.key);
+  const rowStatus = useKeyed(ctx.workspaceStatus, node.key);
   const hasActiveDescendants = summary?.hasActiveDescendants ?? false;
   const below: Bucket = !open ? (summary?.urgentBelow ?? "done") : "done";
   // The row stands for the whole workspace: it opens the workspace (Paseo restores its last tab)
@@ -128,8 +130,6 @@ export const WorkspaceRow = memo(function WorkspaceRow({
   const root = useAgent(rootAgent ?? node.key, (a) => ({
     provider: a.provider,
     title: a.title,
-    activeTurn: isAgentTurnActive(a.status),
-    bucket: agentBucket(a, ctx.hasPendingPermission(a.ref)),
   }));
   // One name per row: the workspace's own title when it has one (usually the better, AI-made
   // one), else the agent's name, else the name Paseo derives. Renaming here sets both.
@@ -155,10 +155,13 @@ export const WorkspaceRow = memo(function WorkspaceRow({
         : null,
     [reference, ws?.kind, ws?.additions, ws?.deletions],
   );
-  const target: ArchiveTarget | null = useMemo(
-    () => (rootAgent ? { kind: "agent", ref: rootAgent, emptied: NO_EMPTIED } : workspaceTarget),
-    [rootAgent, workspaceTarget],
-  );
+  // Archiving the row archives every agent in the workspace: its own and its tabs.
+  const tabs = node.tabs;
+  const target: ArchiveTarget | null = useMemo(() => {
+    if (!rootAgent) return workspaceTarget;
+    const also = (tabs ?? []).flatMap((key) => ctx.agentRefs.get(key) ?? []);
+    return { kind: "agent", ref: rootAgent, also, emptied: NO_EMPTIED };
+  }, [rootAgent, tabs, ctx.agentRefs, workspaceTarget]);
   const archive = useArchive(target);
   const cleanup = useArchive(rootAgent && ws?.kind === "worktree" ? workspaceTarget : null);
   const rename = useCarrierRename(reference ?? null, rootAgent ?? null, ws?.title ?? null);
@@ -175,9 +178,10 @@ export const WorkspaceRow = memo(function WorkspaceRow({
     Promise.all(work).catch(() => toast.error(te("pinFailed")));
   };
   const open_ = () => reference && ctx.view.navigation.openWorkspace(reference);
-  const canArchive = ws ? (rootAgent ? !root?.activeTurn : ws.indicator !== "running") && !hasActiveDescendants : false;
+  const anyTurn = rowStatus?.activeTurn ?? false;
+  const canArchive = ws ? (rootAgent ? !anyTurn : ws.indicator !== "running") && !hasActiveDescendants : false;
   // A worktree goes only when no session runs in it or under its row.
-  const canCleanUp = ws ? ws.indicator !== "running" && !root?.activeTurn && !hasActiveDescendants : false;
+  const canCleanUp = ws ? ws.indicator !== "running" && !anyTurn && !hasActiveDescendants : false;
   const rowSelected = ctx.isSelected(node.key);
   const setRowDescriptor = ctx.setRowDescriptor;
   useEffect(() => {
@@ -196,7 +200,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
       worktree: ws.kind === "worktree",
       hasChanges: (ws.additions ?? 0) + (ws.deletions ?? 0) > 0,
       archiveTarget: target,
-      activeTurn: Boolean(root?.activeTurn || ws.indicator === "running"),
+      activeTurn: Boolean(anyTurn || ws.indicator === "running"),
       copyRefId: rootAgent ? rootAgent.id : reference.id,
     });
   }, [
@@ -212,13 +216,18 @@ export const WorkspaceRow = memo(function WorkspaceRow({
     rootAgent,
     canArchive,
     target,
-    root?.activeTurn,
+    anyTurn,
   ]);
   useEffect(() => () => setRowDescriptor(node.key, null), [setRowDescriptor, node.key]);
   if (!ws || !reference || label === undefined) return null;
   const { p, g, settings } = ctx;
   const totalChildren = summary?.totalCount ?? 0;
-  const bucket = mostUrgent(workspaceIndicator(ws.indicator, root?.bucket), root?.bucket === "needs_input" ? root.bucket : null, below);
+  // One mark per state any agent of the workspace is in (folded rows below count too); a quiet dot
+  // when none is urgent.
+  const own = rowStatus?.buckets ?? [];
+  const found = [...own, workspaceIndicator(ws.indicator, own.includes("attention") ? "attention" : null), below];
+  const buckets: readonly Bucket[] = URGENT.filter((b) => found.includes(b));
+  const marks = buckets.length > 0 ? buckets : (["done"] as const);
   const modal = target ? (
     <ArchiveModal
       state={archive}
@@ -421,10 +430,10 @@ export const WorkspaceRow = memo(function WorkspaceRow({
             {actions ? (
               <View style={{ flexDirection: "row", gap: 2 }}>
                 <HoverActions items={buildMenuItems()} unpin={rowPinned ? togglePin : undefined} ctx={ctx} />
-                {bucket === "needs_input" ? <StatusMark bucket={bucket} p={p} /> : null}
+                {buckets.includes("needs_input") ? <StatusMark bucket="needs_input" p={p} /> : null}
               </View>
             ) : (
-              <StatusMark bucket={bucket} p={p} />
+              marks.map((b) => <StatusMark key={b} bucket={b} p={p} />)
             )}
             <RowCapsule node={node} open={open} summary={summary} running={runningBadge} ctx={ctx} />
           </>

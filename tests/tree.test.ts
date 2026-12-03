@@ -113,6 +113,7 @@ test("several root agents in a workspace make one row; the first carries it, wha
   );
   // "y" names a parent that is gone, so it is a root too: a tab of "w", not a row.
   assert.deepEqual(shape(tree[0].roots), [{ "w:w": ["a:z"] }]);
+  assert.deepEqual(tree[0].roots[0].kind === "workspace" && tree[0].roots[0].tabs, ["y"]);
   const first = tree[0].roots[0];
   assert.equal(first.kind === "workspace" && first.agentKey, "x");
 });

@@ -29,6 +29,8 @@ export type TreeNode =
       readonly key: string;
       /** The agent the row stands for; null for a workspace with no agent (an empty row). */
       readonly agentKey: string | null;
+      /** Further root agents of the workspace: tabs in it, with no row of their own. */
+      readonly tabs?: readonly string[];
       readonly children: readonly TreeNode[];
     }
   | {
@@ -167,7 +169,9 @@ export function buildTree(input: TreeInput): ProjectTree[] {
   function workspaceRows(workspace: string): TreeNode[] {
     const roots = rootAgentsOf.get(workspace) ?? [];
     if (roots.length === 0) return [{ kind: "workspace", key: workspace, agentKey: null, children: [] }];
-    return [{ kind: "workspace", key: workspace, agentKey: roots[0], children: roots.flatMap(childrenOfAgent) }];
+    return [
+      { kind: "workspace", key: workspace, agentKey: roots[0], tabs: roots.slice(1), children: roots.flatMap(childrenOfAgent) },
+    ];
   }
 
   // Top level: workspaces holding a root agent, or holding nothing and claimed by no agent.
@@ -219,6 +223,12 @@ export function buildTree(input: TreeInput): ProjectTree[] {
     }
   }
   return [...blocks].map(([projectKey, block]) => ({ projectKey, ...block }));
+}
+
+/** The agents a row stands for: an agent row's own, or a workspace row's root agents. */
+export function rowAgents(node: TreeNode): readonly string[] {
+  if (node.kind === "agent") return [node.key];
+  return node.agentKey === null ? [] : [node.agentKey, ...(node.tabs ?? [])];
 }
 
 function push(map: Map<string, string[]>, key: string, value: string) {

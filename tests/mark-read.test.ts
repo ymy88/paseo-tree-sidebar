@@ -28,3 +28,8 @@ test("collects the row's own agent and unread agents below it, once each", () =>
   assert.deepEqual(unreadAgentsIn([a, a], unread), ["b"]);
   assert.deepEqual(unreadAgentsIn(blocks[0]!.roots, new Set()), []);
 });
+
+test("a workspace row covers its tabs: the workspace's other root agents", () => {
+  const roots: ProjectTree["roots"] = [{ kind: "workspace", key: "ws", agentKey: "first", tabs: ["tab"], children: [] }];
+  assert.deepEqual(unreadAgentsIn(roots, new Set(["tab"])), ["tab"]);
+});

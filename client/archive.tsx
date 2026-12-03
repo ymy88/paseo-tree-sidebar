@@ -23,8 +23,24 @@ export type ArchiveTarget = (
       worktree: boolean;
       hasChanges: boolean;
     }
-  | { kind: "agent"; ref: AgentRef }
+  | {
+      kind: "agent";
+      ref: AgentRef;
+      /** A workspace row's other root agents (its tabs), archived with it. */
+      also?: readonly AgentRef[];
+    }
 ) & { emptied: EmptiedWorkspaces };
+
+/** Archives what the row stands for; the workspaces it empties are left to the caller. */
+export async function archiveRow(paseo: ReturnType<typeof usePaseo>, target: ArchiveTarget): Promise<void> {
+  if (target.kind === "workspace") {
+    if (target.rootAgent) await paseo.agents.ref(target.rootAgent).archive();
+    const result = await paseo.workspaces.ref(target.ref).archive();
+    if (result.error) throw new Error(result.error);
+    return;
+  }
+  for (const ref of [target.ref, ...(target.also ?? [])]) await paseo.agents.ref(ref).archive();
+}
 
 export interface ArchiveState {
   confirming: boolean;
@@ -50,13 +66,7 @@ export function useArchive(target: ArchiveTarget | null): ArchiveState {
     if (!target || pending) return;
     setPending(true);
     const run = async () => {
-      if (target.kind === "workspace") {
-        if (target.rootAgent) await paseo.agents.ref(target.rootAgent).archive();
-        const result = await paseo.workspaces.ref(target.ref).archive();
-        if (result.error) throw new Error(result.error);
-      } else {
-        await paseo.agents.ref(target.ref).archive();
-      }
+      await archiveRow(paseo, target);
       // Paseo archives the sub-sessions with their parent but leaves the workspaces they ran
       // in; without this they would stay in the sidebar as empty rows. The row itself is already
       // archived here, so a failure on one of these is reported apart and the rest still go.

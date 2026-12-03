@@ -11,7 +11,7 @@ import { type WorktreeInfo } from "../../shared/project-rpc";
 import { type Lane, type TreeNode, type TreePointer } from "../../shared/tree";
 import { type SidebarGeometry, type SidebarSettings } from "../../shared/sidebar-settings";
 import { type ActivePath } from "../../shared/sidebar-logic";
-import { type NodeDescendantSummary } from "../../shared/sidebar-perf";
+import { type NodeDescendantSummary, type WorkspaceRowStatus } from "../../shared/sidebar-perf";
 import { type Palette } from "../look";
 import type { Bucket } from "../look";
 import { type ProviderSubagents } from "../running-items";
@@ -125,6 +125,8 @@ export interface Ctx {
   /** Aggregated descendant running/active/urgency summaries computed once at top level; rows read
    *  their own key (`useKeyed`) so a status change re-renders only the rows it touches. */
   descendantSummary: KeyedStore<NodeDescendantSummary>;
+  /** Per workspace row: the states of every agent it stands for (its own and its tabs'). */
+  workspaceStatus: KeyedStore<WorkspaceRowStatus>;
   /** Projects that contain at least one pending-permission agent (value true), computed once at top level. */
   projectPendingPermissions: KeyedStore<boolean>;
   /** Most urgent workspace indicator per project computed once at top level. */

@@ -282,7 +282,7 @@ export function Row({
   }, [flashing, target, scrollToRow]);
   const showBorder = selected || flashing || (active && sel.borderColor !== "transparent");
   const opacity = useReveal();
-  const details = useRowCard(card !== undefined && !ctx.compact && settings.rowLayout !== "single");
+  const details = useRowCard(card !== undefined && !ctx.compact && settings.rowLayout !== "single", () => setHovered(false));
   return (
     <ContextMenuArea onContextMenu={onContextMenu}>
     <Animated.View style={{ opacity }}>

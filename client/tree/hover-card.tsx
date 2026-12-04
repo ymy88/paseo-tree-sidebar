@@ -21,36 +21,47 @@ export interface CardAnchor {
 }
 
 type WindowEvents = {
-  addEventListener?: (type: string, fn: () => void, capture?: boolean) => void;
-  removeEventListener?: (type: string, fn: () => void, capture?: boolean) => void;
+  addEventListener?: (type: string, fn: (event?: { target?: unknown }) => void, capture?: boolean) => void;
+  removeEventListener?: (type: string, fn: (event?: { target?: unknown }) => void, capture?: boolean) => void;
 };
 
 /**
  * The card's open state for one row: call `open` when the pointer enters the row and `close` when
- * it leaves or presses. Off on native and touch layouts, which have no hover.
+ * it leaves or presses. Off on native and touch layouts, which have no hover. `onOutside` is called
+ * when the pointer turns out to be off the row without a leave event (see below).
  */
-export function useRowCard(enabled: boolean) {
+export function useRowCard(enabled: boolean, onOutside?: () => void) {
   const ref = useRef<View>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [anchor, setAnchor] = useState<CardAnchor | null>(null);
+  const [inside, setInside] = useState(false);
   const shown = useRef(false);
+  const measuring = useRef(false);
+  const outside = useRef(onOutside);
+  outside.current = onOutside;
   const on = enabled && Platform.OS === "web";
 
   const close = useCallback(() => {
+    measuring.current = false;
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     if (shown.current) lastClosedAt = Date.now();
     shown.current = false;
     setAnchor(null);
+    setInside(false);
   }, []);
 
   const open = useCallback(() => {
+    setInside(true);
     if (!on) return;
     if (timer.current) clearTimeout(timer.current);
     const delay = Date.now() - lastClosedAt < WARM_MS ? 0 : OPEN_DELAY_MS;
     timer.current = setTimeout(() => {
       timer.current = null;
+      measuring.current = true;
       ref.current?.measureInWindow((x, y, width, height) => {
+        // The rect comes back from a timeout, so the pointer may have left the row meanwhile.
+        if (!measuring.current) return;
         shown.current = true;
         setAnchor({ x, y, width, height });
       });
@@ -70,6 +81,26 @@ export function useRowCard(enabled: boolean) {
       target.removeEventListener?.("blur", close);
     };
   }, [anchor, close]);
+
+  // A re-render that moves the row's node in the DOM (a resort, a pin) leaves the browser's hover on
+  // it and fires no pointerleave, so the row would stay hovered with its card open. While the pointer
+  // is on the row, every move or press that is not on the row ends that.
+  useEffect(() => {
+    if (!inside) return;
+    const target = globalThis as unknown as WindowEvents;
+    const off = (event?: { target?: unknown }) => {
+      const node = ref.current as unknown as { contains?(other: unknown): boolean } | null;
+      if (node?.contains?.(event?.target)) return;
+      close();
+      outside.current?.();
+    };
+    target.addEventListener?.("pointermove", off, true);
+    target.addEventListener?.("pointerdown", off, true);
+    return () => {
+      target.removeEventListener?.("pointermove", off, true);
+      target.removeEventListener?.("pointerdown", off, true);
+    };
+  }, [inside, close]);
 
   useEffect(() => {
     if (!on) close();

@@ -169,7 +169,7 @@ const PinnedRow = memo(function PinnedRow({
   const { t: te } = useTranslation(extText);
   const retitleAvailable = useRetitleAvailable();
   const [hovered, setHovered] = useState(false);
-  const details = useRowCard(!view.layout.compact && settings.rowLayout !== "single");
+  const details = useRowCard(!view.layout.compact && settings.rowLayout !== "single", () => setHovered(false));
 
   const ws = useWorkspace(reference, (w) => ({
     label: w.title ?? w.name,

@@ -7,6 +7,13 @@ features or behavior changes go in a minor release (0.2.0).
 
 ## [Unreleased]
 
+### Fixed
+
+- A row's details card no longer stays open after the pointer has left the row. A resort or a pin
+  that moves the row while the pointer rests on it makes the browser skip the leave event, and the
+  row's measured rect can come back after the pointer has already gone. The card and the row's hover
+  state now end on the next pointer move or press off the row.
+
 ## [0.12.0] - 2026-12-03
 
 ### Added

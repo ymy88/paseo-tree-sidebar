@@ -21,6 +21,7 @@ import { extText } from "./ext-strings";
 import { runAiRetitle, useRetitleAvailable } from "../retitle";
 import { CardLine, CardTitle, RowCard, useRowCard } from "../tree/hover-card";
 import { SUB_LINE } from "../tree/row";
+import { openWorkspaceRow } from "../row-open";
 
 const NEVER = () => false;
 
@@ -214,10 +215,7 @@ const PinnedRow = memo(function PinnedRow({
       </View>
     );
 
-  const openRow = () => {
-    if (rootRef) view.navigation.openAgent(rootRef);
-    else view.navigation.openWorkspace(reference);
-  };
+  const openRow = () => openWorkspaceRow(view.navigation, rootRef, reference);
 
   const unpin = () => {
     const work: Promise<unknown>[] = [];

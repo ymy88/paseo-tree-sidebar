@@ -7,6 +7,16 @@ features or behavior changes go in a minor release (0.2.0).
 
 ## [Unreleased]
 
+### Changed
+
+- Pressing a workspace row opens the workspace's first agent, its main session, instead of the tab
+  the workspace was last left on. With sub-agents running, those tabs are their sessions, so the row
+  often landed on a sub-agent and the main session took a click on the tab strip to reach. A
+  sub-agent's own row still opens that sub-agent, a workspace with no agent still opens the
+  workspace itself, and the pinned section already behaved this way. One cost: a workspace holding
+  more than one top-level agent (a second chat started there) has those extra agents only as tabs,
+  and the row now always opens the first of them.
+
 ### Fixed
 
 - A row's details card no longer stays open after the pointer has left the row. A resort or a pin

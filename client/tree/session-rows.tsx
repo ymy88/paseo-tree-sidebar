@@ -31,6 +31,7 @@ import { useKeyed } from "../keyed-store";
 import { type ContextMenuItem } from "../sidebar/context-menu";
 import { extText } from "../sidebar/ext-strings";
 import { workspaceCustomTitle, workspaceRowLabel } from "../workspace-naming";
+import { openWorkspaceRow } from "../row-open";
 import { type BranchBelow, type Ctx, type RunningBadge } from "./context";
 import {
   FlatProjectChip,
@@ -167,7 +168,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
     }
     Promise.all(work).catch(() => toast.error(te("pinFailed")));
   };
-  const open_ = () => reference && ctx.view.navigation.openWorkspace(reference);
+  const open_ = () => openWorkspaceRow(ctx.view.navigation, rootAgent, reference);
   const anyTurn = rowStatus?.activeTurn ?? false;
   // A workspace goes only when no session runs in it or under its row.
   const canArchive = ws ? ws.indicator !== "running" && !anyTurn && !hasActiveDescendants : false;

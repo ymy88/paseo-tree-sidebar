@@ -309,7 +309,7 @@ export function Row({
         minHeight: g.rowMinHeight,
         paddingVertical: g.rowPaddingY,
         paddingLeft: g.slotX(depth),
-        paddingRight: 10,
+        paddingRight: 5,
         borderRadius: 7,
         marginBottom: g.rowGap,
         flexDirection: "row",

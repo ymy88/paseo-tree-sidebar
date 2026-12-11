@@ -9,6 +9,10 @@ features or behavior changes go in a minor release (0.2.0).
 
 ### Changed
 
+- Less empty space at the sidebar's sides. The right edge keeps 5 instead of 18 between a row's
+  text and the list's edge. In the flat layout, rows no longer leave room on the left for the
+  project header rail that only the grouped layout draws, so they line up with the pinned section.
+
 - Pressing a workspace row opens the workspace's first agent, its main session, instead of the tab
   the workspace was last left on. With sub-agents running, those tabs are their sessions, so the row
   often landed on a sub-agent and the main session took a click on the tab strip to reach. A

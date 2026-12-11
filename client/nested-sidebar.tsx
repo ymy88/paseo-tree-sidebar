@@ -1293,6 +1293,13 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
   );
 
 
+  // A flat list has no project header above its rows, so they drop the step that header's rail
+  // takes, as pinned rows do.
+  const flatCtx: Ctx = useMemo(() => {
+    const step = ctx.g.indentStep;
+    return { ...ctx, g: { ...ctx.g, slotX: (depth: number) => ctx.g.slotX(depth) - step, connectorX: (column: number) => ctx.g.connectorX(column) - step } };
+  }, [ctx]);
+
   // Pinned rows are the tree's own rows, drawn again in the pinned section. They fold on their
   // own (a saved group per row), are not dragged or measured, and leave the project's copy to
   // carry the row's selection details and jump highlight.
@@ -1331,7 +1338,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       // No text selection: a drag that starts on selected text becomes the browser's own drag of
       // that text, and the pointer events this list needs stop coming.
       // userSelect is a web style React Native's types leave out of ViewStyle.
-      contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 4, paddingBottom: 12, userSelect: "none" } as ViewStyle}
+      contentContainerStyle={{ paddingLeft: 8, paddingRight: 0, paddingTop: 4, paddingBottom: 12, userSelect: "none" } as ViewStyle}
       scrollEventThrottle={16}
       onScroll={(e) => {
         scroll.current.y = e.nativeEvent.contentOffset.y;
@@ -1377,7 +1384,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
               place={null}
               trailContinues={NO_TRAIL}
               trailLast={i === flatSplit.live.length - 1 && flatSplit.inactive.length === 0}
-              ctx={ctx}
+              ctx={flatCtx}
             />
           ))}
           {flatSplit.inactive.length > 0 ? (
@@ -1391,7 +1398,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
                   if (!ctx.isGroupOpen(FLAT_INACTIVE_KEY)) ctx.toggleGroup(FLAT_INACTIVE_KEY);
                   ctx.archiveRows(flatSplit.inactive.map((row) => row.node.key));
                 }}
-                ctx={ctx}
+                ctx={flatCtx}
               />
             </TrailContext.Provider>
           ) : null}
@@ -1405,7 +1412,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
                   place={null}
                   trailContinues={IDLE_CONTINUES}
                   trailLast={i === flatSplit.inactive.length - 1}
-                  ctx={ctx}
+                  ctx={flatCtx}
                 />
               ))
             : null}

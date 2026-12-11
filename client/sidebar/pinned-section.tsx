@@ -287,7 +287,7 @@ const PinnedRow = memo(function PinnedRow({
           minHeight: g.rowMinHeight,
           paddingVertical: g.rowPaddingY,
           paddingLeft: 10,
-          paddingRight: 10,
+          paddingRight: 5,
           borderRadius: 7,
           marginBottom: g.rowGap,
           flexDirection: "row",

@@ -69,26 +69,20 @@ export function HostChip({ hostId, ctx }: { hostId: string; ctx: Ctx }) {
 }
 
 /**
- * A flat list has no project header, so every top-level row names its project, and pressing that name
- * opens the project \u2014 the new-session entry the header used to carry. Pinned rows already name theirs.
+ * A flat list has no project header, so every top-level row names its project. Pinned rows already
+ * name theirs.
  */
 export function FlatProjectChip({ projectKey, depth, ctx }: { projectKey: string | null | undefined; depth: number; ctx: Ctx }) {
   const reference = projectKey ? ctx.projectRefs.get(projectKey) : undefined;
   // Only a top-level row needs it: a nested row sits inside its parent, which already named the project.
   if (!reference || !projectKey || depth > 0 || ctx.settings.projectGrouping !== "flat") return null;
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={ctx.guard(() => ctx.navigation.openProject(reference))}
-      style={{ flexShrink: 1, minWidth: 0 }}
-    >
-      <View style={{ height: ctx.g.titleLine, justifyContent: "center" }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 1, minWidth: 0 }}>
-          <Icon name="FolderTree" size={11} color={ctx.p.muted} />
-          <ForeignProjectChip projectKey={projectKey} ctx={ctx} />
-        </View>
+    <View style={{ height: ctx.g.titleLine, justifyContent: "center", flexShrink: 1, minWidth: 0 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 1, minWidth: 0 }}>
+        <Icon name="FolderTree" size={11} color={ctx.p.muted} />
+        <ForeignProjectChip projectKey={projectKey} ctx={ctx} />
       </View>
-    </Pressable>
+    </View>
   );
 }
 

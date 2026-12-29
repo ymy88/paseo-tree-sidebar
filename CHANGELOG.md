@@ -21,6 +21,8 @@ features or behavior changes go in a minor release (0.2.0).
   more than one top-level agent (a second chat started there) has those extra agents only as tabs,
   and the row now always opens the first of them.
 
+- In the flat layout, pressing the project name on a row opens the row, like the rest of it, instead of
+  the new-session screen for that project.
 - The sidebar redraws only the rows that changed. Opening a session, folding a row, a turn starting or
   ending, a sub-agent's progress and the one-minute worktree refresh each redrew every row, because
   one value shared by all rows was new on every render.

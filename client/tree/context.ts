@@ -1,5 +1,5 @@
 // Shared pieces of the tree sidebar: the context every row reads (`Ctx`), drag and trail state, constants.
-import { createContext } from "react";
+import { createContext, useSyncExternalStore } from "react";
 import { View } from "react-native";
 import {
   type AgentRef,
@@ -19,7 +19,7 @@ import { type KeyedStore } from "../keyed-store";
 import { type ContextMenuItem } from "../sidebar/context-menu";
 import { type SelectedRowDescriptor } from "../sidebar/batch-actions";
 import { type SelectionModifiers } from "../../shared/sidebar-selection";
-import { type TerminalIndex } from "../terminal-index";
+import { type WorkspaceTerminals } from "../terminal-index";
 
 export const ROOT = "__root__";
 
@@ -88,7 +88,9 @@ export interface BranchBelow {
 }
 
 export interface Ctx {
-  view: PluginSidebarViewProps;
+  // This object must stay the same while the sidebar re-renders: a new one re-renders every row. What
+  // changes often is read by key from a store (`useKeyed`) or through `useFolds`.
+  navigation: PluginSidebarViewProps["navigation"];
   /** The host's name, when more than one host is configured (the sidebar is then split by host); else null. */
   hostLabel(hostId: string): string | null;
   /**
@@ -96,19 +98,22 @@ export interface Ctx {
    * Consecutive rows in one checkout form a run: the badge shows on its first row, the color bar runs
    * unbroken to its last. Rows with no badge (or not drawn) have no lane.
    */
-  lane(nodeKey: string): Lane | null;
+  lane: KeyedStore<Lane>;
   /**
    * The branches a row's nested sessions work on, most used first, when any differs from the row's
    * own; null otherwise. Drawn under a collapsed row, or one whose nested sessions span several
    * branches (see `BranchesBelow`), so a parent tells them apart without a level of grouping rows.
    */
-  branchesBelow(nodeKey: string): readonly BranchBelow[] | null;
+  branchesBelow: KeyedStore<readonly BranchBelow[]>;
   /** The drag group a project header moves in: its host's section, or all projects with one host. */
   projectsGroup(projectKey: string): string;
   p: Palette;
   g: SidebarGeometry;
   settings: SidebarSettings;
-  activePath: ActivePath;
+  /** The path to the active row, for the rows and projects on it; absent for the others. */
+  activePath: KeyedStore<ActivePath>;
+  /** The open agent, the open workspace and that workspace's project. */
+  activeKeys: KeyedStore<true>;
   compact: boolean;
   workspaceRefs: ReadonlyMap<string, WorkspaceRef>;
   projectRefs: ReadonlyMap<string, ProjectRef>;
@@ -119,9 +124,9 @@ export interface Ctx {
   agentWorkspace: ReadonlyMap<string, string>;
   workspaceProject: ReadonlyMap<string, string>;
   /** Every node by key, for resolving a row to the key the pinned section uses. */
-  nodeByKey: ReadonlyMap<string, TreeNode>;
+  nodeByKey: Pick<KeyedStore<TreeNode>, "get">;
   /** Open terminals and scripts per workspace key; absent when it has none. */
-  workspaceTerminals: TerminalIndex;
+  workspaceTerminals: KeyedStore<WorkspaceTerminals>;
   /** Aggregated descendant running/active/urgency summaries computed once at top level; rows read
    *  their own key (`useKeyed`) so a status change re-renders only the rows it touches. */
   descendantSummary: KeyedStore<NodeDescendantSummary>;
@@ -132,12 +137,16 @@ export interface Ctx {
   /** Most urgent workspace indicator per project computed once at top level. */
   projectUrgent: KeyedStore<Bucket>;
   /** Agents that currently have live background work, replacing per-node `useAgent` hooks. */
-  backgroundWorkAgentKeys: ReadonlySet<string>;
+  backgroundWork: KeyedStore<true>;
+  /** Agents with a turn running or something to look at. */
+  busyAgents: KeyedStore<true>;
   /** The git worktree of each session folder on the plugin's own host, keyed by `worktreeKey(hostId, cwd)`;
    *  folders outside git and other hosts' folders are absent. */
   worktrees: ReadonlyMap<string, Extract<WorktreeInfo, { kind: "git" }>>;
   /** Whether AI rename has a title plugin to answer it on a host; computed once at top level. */
   retitleAvailable(hostId: string): boolean;
+  /** Called after anything folds or opens; read the three `is…Open` through `useFolds` when rendering. */
+  subscribeFolds(listener: () => void): () => void;
   isProjectOpen(projectKey: string): boolean;
   isNodeOpen(nodeKey: string, hasChildren: boolean): boolean;
   toggleProject(projectKey: string): void;
@@ -170,11 +179,7 @@ export interface Ctx {
   /** Moves a project one place up (-1) or down (+1). */
   moveProject(key: string, delta: -1 | 1): void;
   /** Each project's place among the projects it can move between (its host's section). */
-  projectIndex: ReadonlyMap<string, { index: number; last: number }>;
-  /** `dy`: how far the pointer moved since the press; `pageY`: where it is now on the page. */
-  dragMove(target: DragTarget, dy: number, pageY: number): void;
-  /** Drops the dragged item where it is, or cancels the drag when `dy` is null. */
-  dragEnd(target: DragTarget, dy: number | null): void;
+  projectIndex: KeyedStore<{ index: number; last: number }>;
   /** Keeps the item's view (its whole block) or its head (its own row) for measuring. */
   register(target: DragTarget, part: "item" | "head", node: View | null): void;
   /** Records the item a press started on, the one a drag would move. */
@@ -211,6 +216,14 @@ export interface Ctx {
   /** Clears these agents' unread marks on their hosts. */
   markRead(agentKeys: readonly string[]): void;
 }
+
+/** A fold state read while rendering; re-renders the caller only when its own answer changes. */
+export function useFolds(ctx: Ctx, read: () => boolean): boolean {
+  return useSyncExternalStore(ctx.subscribeFolds, read, read);
+}
+
+/** What a row off the active path reads. */
+export const NO_ACTIVE_PATH: ActivePath = { activeNodeKey: null, ancestorProjects: EMPTY_KEYS, ancestorNodes: EMPTY_KEYS };
 
 export const NO_POINTERS: readonly TreePointer[] = [];
 

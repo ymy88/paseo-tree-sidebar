@@ -9,19 +9,22 @@ import { seedSubagents, type ProviderSubagent, type SubagentIndex } from "../sha
 
 const ref = { key: "one/p", hostId: "one", id: "p" } as unknown as AgentRef;
 
-async function seedFrom(handle: object) {
+async function seedFrom(handle: object, busy = [true]) {
   let index: SubagentIndex = new Map();
   const js = ts.transpileModule(readFileSync("client/running-items.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const slot = { current: null };
   const loaded = {} as typeof import("../client/running-items.ts");
   const modules: Record<string, object> = {
-    react: { useEffect: (effect: () => void) => effect() },
+    react: { useEffect: (effect: () => void) => effect(), useRef: () => slot },
     "@getpaseo/plugin/client": { getPaseoClient: () => ({ agents: { ref: () => handle } }) },
     "../shared/running-items": {},
   };
   runInNewContext(js, { exports: loaded, require: (name: string) => modules[name], Map });
   const seed = (_: AgentRef, list: readonly ProviderSubagent[]) => { index = seedSubagents(index, "p", list); };
-  loaded.useSeedSubagents(ref, { seed } as never, true);
-  await new Promise((resolve) => setImmediate(resolve));
+  for (const now of busy) {
+    loaded.useSeedSubagents(ref, { seed } as never, true, now);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
   return index;
 }
 
@@ -34,4 +37,13 @@ test("seeds a row from the sub-agents Paseo 0.23 lists", async () => {
 
 test("an app without the list leaves the row unseeded", async () => {
   assert.equal((await seedFrom({})).size, 0);
+});
+
+test("asks once per row, and not at all while the row is idle", async () => {
+  let asked = 0;
+  const handle = { providerSubagents: { list: async () => { asked++; return { subagents: [] }; } } };
+  await seedFrom(handle, [false, false]);
+  assert.equal(asked, 0);
+  await seedFrom(handle, [false, true, false, true]);
+  assert.equal(asked, 1);
 });

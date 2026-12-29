@@ -156,13 +156,15 @@ export function sortTreeNodesByMode(
   nodeMeta: ReadonlyMap<string, NodeMeta>,
 ): TreeNode[] {
   if (mode === "manual") return [...nodes];
-  const scored = nodes.map((node, index) => ({
-    node: node.children.length > 0
-      ? { ...node, children: sortTreeNodesByMode(node.children, mode, nodeMeta) }
-      : node,
-    score: subtreeScore(node, mode, nodeMeta),
-    index,
-  }));
+  const scored = nodes.map((node, index) => {
+    const children = sortTreeNodesByMode(node.children, mode, nodeMeta);
+    return {
+      // A node whose children keep their order stays the same object, so its memoized row does not re-render.
+      node: children.every((child, i) => child === node.children[i]) ? node : { ...node, children },
+      score: subtreeScore(node, mode, nodeMeta),
+      index,
+    };
+  });
   scored.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.index - b.index));
   return scored.map((s) => s.node);
 }

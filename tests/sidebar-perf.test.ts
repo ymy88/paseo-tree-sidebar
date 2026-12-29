@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ProjectTree } from "../shared/tree.ts";
+import type { ProjectTree, TreeNode } from "../shared/tree.ts";
+import { sortTreeNodesByMode, type NodeMeta } from "../shared/sidebar-logic.ts";
 import {
   ACTIVITY_BUCKET_MS,
   PROJECT_INDICATOR_SEP,
@@ -240,4 +241,14 @@ describe("shownBranches", () => {
     assert.deepEqual(shownBranches(["a", "b"]), { shown: ["a", "b"], more: 0 });
     assert.deepEqual(shownBranches(["a", "b", "c", "d"]), { shown: ["a", "b"], more: 2 });
   });
+});
+
+test("sorting keeps a node's object unless the order of its children changed", () => {
+  const leaf = (key: string) => ({ kind: "agent", key, children: [] }) as unknown as TreeNode;
+  const parent = { ...leaf("p"), children: [leaf("a"), leaf("b")] } as TreeNode;
+  const at = (a: number, b: number) =>
+    new Map<string, NodeMeta>([["a", a], ["b", b]].map(([key, ms]) => [key as string, { lastPromptMs: ms as number, lastActivityMs: 0, createdMs: 0 }]));
+  assert.equal(sortTreeNodesByMode([parent], "last_prompt", at(2, 1))[0], parent);
+  const moved = sortTreeNodesByMode([parent], "last_prompt", at(1, 2))[0];
+  assert.deepEqual(moved.children.map((n) => n.key), ["b", "a"]);
 });

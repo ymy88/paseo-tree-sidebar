@@ -9,6 +9,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useAgents, useRpc, useWorkspaces } from "@getpaseo/plugin/client";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import { MAX_WORKTREE_CWDS, projectWorktrees, worktreeKey, type WorktreeInfo } from "../shared/project-rpc";
+import { sameGitWorktree, shareUnchanged } from "../shared/sidebar-perf";
 import { OWN_HOST_KEY, useOwnHost } from "./own-host";
 
 const visibleWorkspace = (w: PluginWorkspaceSnapshot) => !w.background && !w.archivingAt;
@@ -81,6 +82,9 @@ export function useWorktrees(
     refetchInterval: WORKTREE_REFRESH_MS,
     refetchIntervalInBackground: false,
     placeholderData: keepPreviousData,
+    // A refresh that found nothing new keeps the same map, so the sidebar does not redraw every minute.
+    structuralSharing: (previous, next) =>
+      previous instanceof Map && next instanceof Map ? shareUnchanged(previous, next, sameGitWorktree) : next,
     retry: 1,
   });
   // A failed refresh (or a server without project.worktrees) keeps the last answer, or none: the

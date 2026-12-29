@@ -1,4 +1,5 @@
 // Pure sidebar performance helpers: coarse activity bucketing and O(N) tree status aggregation.
+import type { WorktreeInfo } from "./project-rpc";
 import { rowAgents, type ProjectTree, type TreeNode } from "./tree";
 
 export type SidebarBucket = "needs_input" | "failed" | "running" | "attention" | "done";
@@ -237,6 +238,20 @@ export function shareUnchanged<V>(
     }
   }
   return changed ? result : previous;
+}
+
+type GitWorktree = Extract<WorktreeInfo, { kind: "git" }>;
+
+export function sameGitWorktree(a: GitWorktree, b: GitWorktree): boolean {
+  return (
+    a.worktreePath === b.worktreePath &&
+    a.mainWorktreePath === b.mainWorktreePath &&
+    a.isMain === b.isMain &&
+    a.branch === b.branch &&
+    a.defaultBranch === b.defaultBranch &&
+    a.head === b.head &&
+    a.detached === b.detached
+  );
 }
 
 /** The branches shown on a row's line: the first `max`, and how many more there are. */

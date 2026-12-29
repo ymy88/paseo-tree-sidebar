@@ -131,6 +131,18 @@ export function applyRowSelectionClick(
   };
 }
 
+/**
+ * Whether a change shows on screen. A plain click only moves the anchor of a later Shift+click, which
+ * can stay in a ref: rendering it would redraw the sidebar on every click.
+ */
+export function shouldCommitSelectionState(prev: SelectionState, next: SelectionState): boolean {
+  return (
+    prev.mode !== next.mode ||
+    prev.selected.size !== next.selected.size ||
+    [...prev.selected].some((key) => !next.selected.has(key))
+  );
+}
+
 /** Explicitly toggles a row in/out of selection (e.g. checkbox tap or context menu "Select"). */
 export function toggleRowSelection(
   state: SelectionState,

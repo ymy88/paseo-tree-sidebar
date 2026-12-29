@@ -10,6 +10,7 @@ import {
   partitionArchiveCandidates,
   pruneSelection,
   resolveBatchPinTarget,
+  shouldCommitSelectionState,
   toggleRowSelection,
 } from "../shared/sidebar-selection.ts";
 
@@ -170,4 +171,15 @@ describe("visible flattening and batch helpers", () => {
     assert.equal(result.worktreeCount, 1);
     assert.equal(result.withChangesCount, 1);
   });
+});
+
+test("a plain click that only moves the anchor is not rendered; a visible change is", () => {
+  const clicked = applyRowSelectionClick(EMPTY_SELECTION, "ws-1", ORDER).next;
+  assert.equal(shouldCommitSelectionState(EMPTY_SELECTION, clicked), false);
+  // The anchor still counts for the Shift+click after it.
+  const range = applyRowSelectionClick(clicked, "ws-2", ORDER, { shift: true }).next;
+  assert.deepEqual([...range.selected], ["ws-1", "ws-2"]);
+  assert.equal(shouldCommitSelectionState(clicked, range), true);
+  assert.equal(shouldCommitSelectionState(range, applyRowSelectionClick(range, "ws-3", ORDER).next), true);
+  assert.equal(shouldCommitSelectionState(range, { ...range, selected: new Set(["ws-1", "ws-3"]) }), true);
 });

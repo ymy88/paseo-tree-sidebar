@@ -32,7 +32,7 @@ import { type ContextMenuItem } from "../sidebar/context-menu";
 import { extText } from "../sidebar/ext-strings";
 import { workspaceCustomTitle, workspaceRowLabel } from "../workspace-naming";
 import { openWorkspaceRow } from "../row-open";
-import { type BranchBelow, type Ctx, type RunningBadge } from "./context";
+import { type Ctx, type RunningBadge } from "./context";
 import {
   FlatProjectChip,
   FolderChip,
@@ -54,15 +54,15 @@ import {
 } from "./row";
 
 /** Whether `TerminalChips` shows anything for this workspace. */
-function hasTerminalChips(workspaceKey: string, ctx: Ctx): boolean {
-  const entry = ctx.workspaceTerminals.get(workspaceKey);
+function useHasTerminalChips(workspaceKey: string | null, ctx: Ctx): boolean {
+  const entry = useKeyed(ctx.workspaceTerminals, workspaceKey ?? "");
   return !!entry && entry.scripts.length + entry.terminals.length > 0;
 }
 
 /** Counts of a workspace's open terminals and scripts; each opens the first of its kind. */
 export function TerminalChips({ workspaceKey, height, ctx }: { workspaceKey: string; height?: number; ctx: Ctx }) {
   const { t } = useTranslation(sidebarText);
-  const entry = ctx.workspaceTerminals.get(workspaceKey);
+  const entry = useKeyed(ctx.workspaceTerminals, workspaceKey);
   if (!entry) return null;
   const chip = (refs: readonly TerminalRef[], icon: string, label: string) =>
     refs.length > 0 ? (
@@ -71,7 +71,7 @@ export function TerminalChips({ workspaceKey, height, ctx }: { workspaceKey: str
         accessibilityRole="button"
         accessibilityLabel={label}
         hitSlop={4}
-        onPress={() => ctx.view.navigation.openTerminal(refs[0])}
+        onPress={() => ctx.navigation.openTerminal(refs[0])}
         style={{ flexDirection: "row", alignItems: "center", gap: 2, height: height ?? ctx.g.titleLine }}
       >
         <Icon name={icon} size={11} color={ctx.p.muted} />
@@ -127,7 +127,8 @@ export const WorkspaceRow = memo(function WorkspaceRow({
   // and is active whenever the focused agent has no row of its own here. With no agent it is an
   // empty-workspace row, the one kind of row that is not an agent.
   const rootAgent = node.agentKey ? ctx.agentRefs.get(node.agentKey) : undefined;
-  const active = ctx.activePath.activeNodeKey === node.key;
+  const active = useKeyed(ctx.activePath, node.key)?.activeNodeKey === node.key;
+  const hasTerminals = useHasTerminalChips(node.key, ctx);
   const root = useAgent(rootAgent ?? node.key, (a) => ({
     provider: a.provider,
     title: a.title,
@@ -168,7 +169,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
     }
     Promise.all(work).catch(() => toast.error(te("pinFailed")));
   };
-  const open_ = () => openWorkspaceRow(ctx.view.navigation, rootAgent, reference);
+  const open_ = () => openWorkspaceRow(ctx.navigation, rootAgent, reference);
   const anyTurn = rowStatus?.activeTurn ?? false;
   // A workspace goes only when no session runs in it or under its row.
   const canArchive = ws ? ws.indicator !== "running" && !anyTurn && !hasActiveDescendants : false;
@@ -451,7 +452,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
           const folder = <FolderChip directory={ws.directory} ctx={ctx} />;
           const host = <HostChip hostId={reference.hostId} ctx={ctx} />;
           const sub =
-            layout === "two-line" && (project || branch || ws.directory || ctx.hostLabel(reference.hostId) || hasDiff || hasTerminalChips(node.key, ctx)) ? (
+            layout === "two-line" && (project || branch || ws.directory || ctx.hostLabel(reference.hostId) || hasDiff || hasTerminals) ? (
               <SubLine
                 left={<>{layout === "two-line" ? <FlatProjectChip projectKey={ctx.workspaceProject.get(node.key)} depth={depth} ctx={ctx} /> : null}{project ? <ForeignProjectChip projectKey={project} ctx={ctx} /> : null}{branchText}{folder}</>}
                 right={
@@ -492,7 +493,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
                 )}
             <View style={{ flex: 1, minWidth: 0, gap: g.lineGap }}>
               {body}
-              <BranchesBelow branches={ctx.branchesBelow(node.key)} open={open} ctx={ctx} />
+              <BranchesBelow nodeKey={node.key} open={open} ctx={ctx} />
             </View>
           </>
         );
@@ -533,7 +534,7 @@ export const AgentRow = memo(function AgentRow({
     parentAgent: a.parentAgent?.key ?? null,
     cwd: a.cwd,
   }));
-  const active = ctx.view.active.agent?.key === node.key;
+  const active = useKeyed(ctx.activeKeys, node.key) ?? false;
   const toast = useToast();
   const { t } = useTranslation(sidebarText);
   const { t: te } = useTranslation(extText);
@@ -557,6 +558,7 @@ export const AgentRow = memo(function AgentRow({
   // A row that owns a workspace other than its parent's shows that workspace's terminals and diff.
   const ownWorkspace = away && node.ownsWorkspace ? away : null;
   const ownDiff = useDiffStat(ownWorkspace, node.key, ctx);
+  const terminals = useHasTerminalChips(ownWorkspace, ctx);
   useEffect(() => {
     if (!agent || !reference) {
       setRowDescriptor(node.key, null);
@@ -703,7 +705,7 @@ export const AgentRow = memo(function AgentRow({
       label={t("openAgentRow", { name: agent.label })}
       onPress={(e) => {
         if (ctx.handleRowSelect(node.key, readSelectionModifiers(e))) {
-          ctx.view.navigation.openAgent(reference);
+          ctx.navigation.openAgent(reference);
         }
       }}
       onLongPress={() =>
@@ -797,7 +799,6 @@ export const AgentRow = memo(function AgentRow({
           );
         } else {
           const project = pinnedProject(node, depth, ctx);
-          const terminals = ownWorkspace && hasTerminalChips(ownWorkspace, ctx);
           // The agent's own working folder; the branch comes from the checkout it runs in.
           const folder = <FolderChip directory={agent?.cwd ?? null} ctx={ctx} />;
           const host = <HostChip hostId={reference.hostId} ctx={ctx} />;
@@ -835,7 +836,7 @@ export const AgentRow = memo(function AgentRow({
             <ProviderMark provider={agent.provider} p={ctx.p} />
             <View style={{ flex: 1, minWidth: 0, gap: g.lineGap }}>
               {body}
-              <BranchesBelow branches={ctx.branchesBelow(node.key)} open={open} ctx={ctx} />
+              <BranchesBelow nodeKey={node.key} open={open} ctx={ctx} />
             </View>
           </>
         );
@@ -853,8 +854,9 @@ export const AgentRow = memo(function AgentRow({
  * branches first and how many more. Shown only while the row is collapsed: expanded, the nested
  * rows show their own badges and color bars.
  */
-export function BranchesBelow({ branches, open, ctx }: { branches: readonly BranchBelow[] | null; open: boolean; ctx: Ctx }) {
+export function BranchesBelow({ nodeKey, open, ctx }: { nodeKey: string; open: boolean; ctx: Ctx }) {
   const { t } = useTranslation(sidebarText);
+  const branches = useKeyed(ctx.branchesBelow, nodeKey);
   if (!branches || branches.length === 0) return null;
   if (open) return null;
   const { p } = ctx;
@@ -944,7 +946,8 @@ function CardProject({ projectKey, ctx }: { projectKey: string | null | undefine
 
 /** The card's terminal and script counts. */
 function CardTerminals({ workspaceKey, ctx }: { workspaceKey: string | null; ctx: Ctx }) {
-  if (!workspaceKey || !hasTerminalChips(workspaceKey, ctx)) return null;
+  const shown = useHasTerminalChips(workspaceKey, ctx);
+  if (!workspaceKey || !shown) return null;
   return (
     <View style={{ flexDirection: "row", gap: 10, paddingLeft: 2 }}>
       <TerminalChips workspaceKey={workspaceKey} height={17} ctx={ctx} />

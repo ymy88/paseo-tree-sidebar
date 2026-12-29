@@ -24,6 +24,8 @@ import {
   NO_NODES,
   IDLE_CONTINUES,
   EMPTY_MID_TRAIL,
+  NO_ACTIVE_PATH,
+  useFolds,
 } from "./context";
 import { ProjectName, DragItem, Row, titleStyle, Glyph, useDragSource } from "./row";
 import { ArchiveButton } from "../archive";
@@ -61,7 +63,8 @@ export const HostHeader = memo(function HostHeader({ hostId, first, ctx }: { hos
 export const ProjectBlock = memo(function ProjectBlock({ project, ctx }: { project: ProjectTree & { readonly movedOut?: number }; ctx: Ctx }) {
   const ref = ctx.projectRefs.get(project.projectKey);
   // While reordering only the headers show, so the whole list fits and moves read clearly.
-  const open = !ctx.reordering && ctx.isProjectOpen(project.projectKey);
+  const open = useFolds(ctx, () => !ctx.reordering && ctx.isProjectOpen(project.projectKey));
+  const activePath = useKeyed(ctx.activePath, project.projectKey) ?? NO_ACTIVE_PATH;
   const { p, g } = ctx;
   const { t } = useTranslation(sidebarText);
   const pointers = !ctx.reordering && open ? (project.pointers ?? NO_POINTERS) : NO_POINTERS;
@@ -70,7 +73,7 @@ export const ProjectBlock = memo(function ProjectBlock({ project, ctx }: { proje
   const empty = project.roots.length === 0 && (project.pointers?.length ?? 0) === 0 && !project.movedOut;
   const shownRoots = ctx.reordering
     ? NO_NODES
-    : visibleRootsForProject(project, open, ctx.activePath, ctx.settings.keepActiveVisibleWhenCollapsed);
+    : visibleRootsForProject(project, open, activePath, ctx.settings.keepActiveVisibleWhenCollapsed);
   // One "Inactive" group at the end of the project: sessions quiet for `olderAfterDays` (General
   // only by default; never one pinned in its level), then empty workspaces.
   // Only the row's own last activity decides. The row being open is not activity: letting it count
@@ -90,10 +93,11 @@ export const ProjectBlock = memo(function ProjectBlock({ project, ctx }: { proje
   // The key the idle-workspaces group used, so a group someone opened stays open.
   const inactiveKey = `idle:${project.projectKey}`;
   // The group opens itself while it holds the active row, so the row you are working in never hides.
+  const inactiveUnfolded = useFolds(ctx, () => ctx.isGroupOpen(inactiveKey));
   const inactiveOpen =
-    ctx.isGroupOpen(inactiveKey) ||
+    inactiveUnfolded ||
     (ctx.settings.keepActiveVisibleWhenCollapsed &&
-      inactive.some((node) => node.key === ctx.activePath.activeNodeKey || ctx.activePath.ancestorNodes.has(node.key)));
+      inactive.some((node) => node.key === activePath.activeNodeKey || activePath.ancestorNodes.has(node.key)));
   const hasVisibleBody = visibleRoots.length > 0 || pointers.length > 0 || inactive.length > 0 || (open && empty);
   const projectsGroup = ctx.projectsGroup(project.projectKey);
   const target = useMemo(() => ({ group: projectsGroup, key: project.projectKey }), [projectsGroup, project.projectKey]);
@@ -245,7 +249,7 @@ export function PointerRow({ pointer, projectKey, ctx }: { pointer: TreePointer;
   const projectRef = ctx.projectRefs.get(pointer.rootProject);
   const label = t("pointerRow", { n: pointer.agents.length, root: rootLabel });
   const listKey = `${pointer.key}\u0000${projectKey}`;
-  const open = ctx.isGroupOpen(listKey);
+  const open = useFolds(ctx, () => ctx.isGroupOpen(listKey));
   const trail = useContext(TrailContext);
   return (
     <>
@@ -299,9 +303,9 @@ export function PointedAgentRow({ agentKey, ctx }: { agentKey: string; ctx: Ctx 
     parentAgent: a.parentAgent?.key ?? null,
   }));
   const title = agent?.title || agent?.provider || agentKey;
-  const active = ctx.view.active.agent?.key === agentKey;
+  const active = useKeyed(ctx.activeKeys, agentKey) ?? false;
   return (
-    <Row depth={1} active={active} label={title} onPress={() => (reference ? ctx.view.navigation.openAgent(reference) : undefined)} ctx={ctx}>
+    <Row depth={1} active={active} label={title} onPress={() => (reference ? ctx.navigation.openAgent(reference) : undefined)} ctx={ctx}>
       {(hovered) => (
         <>
           {agent ? <ProviderMark provider={agent.provider} p={p} /> : null}
@@ -320,7 +324,7 @@ export function StartChatRow({ reference, ctx }: { reference: ProjectRef; ctx: C
   const { t } = useTranslation(sidebarText);
   const { p } = ctx;
   return (
-    <Row depth={0} active={false} label={t("startChat")} onPress={() => ctx.view.navigation.openProject(reference)} ctx={ctx}>
+    <Row depth={0} active={false} label={t("startChat")} onPress={() => ctx.navigation.openProject(reference)} ctx={ctx}>
       {(hovered) => (
         <>
           <Glyph name="SquarePen" ctx={ctx} />
@@ -359,7 +363,7 @@ export const ProjectRow = memo(function ProjectRow({
   const [hovered, setHovered] = useState(false);
   const hide = useHideProject(reference);
   const removal = useDeleteProject(reference);
-  const { index, last } = ctx.projectIndex.get(reference.key) ?? { index: 0, last: 0 };
+  const { index, last } = useKeyed(ctx.projectIndex, reference.key) ?? { index: 0, last: 0 };
   const dragTarget = useContext(DragTargetContext);
   const dragSource = useDragSource(dragTarget, ctx);
   // Folded, the header stands in for its rows: it shows the most urgent state among them.
@@ -367,8 +371,7 @@ export const ProjectRow = memo(function ProjectRow({
   const workspaceUrgency: Bucket = !open ? (projectUrgency ?? "done") : "done";
   const urgent = hasPendingPermission ? "needs_input" : workspaceUrgency;
   // Folded over the workspace that is open right now: the header is the only place left to show it.
-  const activeKey = ctx.view.active.workspace?.key ?? null;
-  const holdsActive = !open && activeKey !== null && ctx.workspaceProject.get(activeKey) === reference.key;
+  const holdsActive = (useKeyed(ctx.activeKeys, reference.key) ?? false) && !open;
   const { p, g } = ctx;
   if (!name || !project) return null;
 
@@ -377,7 +380,7 @@ export const ProjectRow = memo(function ProjectRow({
       id: "new-session",
       label: chat ? tc("newChat") : te("newSession"),
       icon: "SquarePen",
-      onPress: () => ctx.view.navigation.openProject(reference),
+      onPress: () => ctx.navigation.openProject(reference),
     },
     {
       id: "toggle-project",
@@ -511,7 +514,7 @@ export const ProjectRow = memo(function ProjectRow({
         accessibilityRole="button"
         accessibilityLabel={chat ? tc("newChat") : t("newWorkspaceIn", { name })}
         hitSlop={6}
-        onPress={ctx.guard(() => ctx.view.navigation.openProject(reference))}
+        onPress={ctx.guard(() => ctx.navigation.openProject(reference))}
         style={({ pressed }) => ({
           position: "absolute",
           right: 6,
@@ -578,12 +581,11 @@ const NoProjectRow = memo(function NoProjectRow({
   const host = ctx.hostLabel(noProjectHostId(projectKey) ?? "");
   const name = host ? `${t("noProject")} · ${host}` : t("noProject");
   const [hovered, setHovered] = useState(false);
-  const { index, last } = ctx.projectIndex.get(projectKey) ?? { index: 0, last: 0 };
+  const { index, last } = useKeyed(ctx.projectIndex, projectKey) ?? { index: 0, last: 0 };
   const dragSource = useDragSource(useContext(DragTargetContext), ctx);
   const projectUrgency = useKeyed(ctx.projectUrgent, projectKey);
   const urgent: Bucket = open ? "done" : hasPendingPermission ? "needs_input" : (projectUrgency ?? "done");
-  const activeKey = ctx.view.active.workspace?.key ?? null;
-  const holdsActive = !open && activeKey !== null && ctx.workspaceProject.get(activeKey) === projectKey;
+  const holdsActive = (useKeyed(ctx.activeKeys, projectKey) ?? false) && !open;
   const { p, g } = ctx;
   return (
     <View

@@ -79,7 +79,7 @@ export function FlatProjectChip({ projectKey, depth, ctx }: { projectKey: string
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={ctx.guard(() => ctx.view.navigation.openProject(reference))}
+      onPress={ctx.guard(() => ctx.navigation.openProject(reference))}
       style={{ flexShrink: 1, minWidth: 0 }}
     >
       <View style={{ height: ctx.g.titleLine, justifyContent: "center" }}>

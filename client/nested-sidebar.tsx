@@ -25,7 +25,7 @@ import {
   type TreeNode,
 } from "../shared/tree";
 import { computeGeometry } from "../shared/sidebar-settings";
-import { computeActivePath, latestActivityDay, parseTimestampMs, sortTreeNodesByMode } from "../shared/sidebar-logic";
+import { type ActivePath, computeActivePath, latestActivityDay, parseTimestampMs, sortTreeNodesByMode } from "../shared/sidebar-logic";
 import {
   PROJECT_INDICATOR_SEP,
   computeDescendantSummaries,
@@ -36,7 +36,6 @@ import {
   mergeProjectUrgency,
   sameDescendantSummary,
   sameWorkspaceRowStatus,
-  shareUnchanged,
   type AgentStatusEntry,
   type NodeDescendantSummary,
   type WorkspaceRowStatus,
@@ -64,7 +63,7 @@ import {
 } from "../shared/project-order";
 import { usePendingPermissions } from "./pending-permissions";
 import { useProviderSubagents } from "./running-items";
-import { useKeyedStore } from "./keyed-store";
+import { useKeyedStore, useSharedStore, useValueStore } from "./keyed-store";
 import { ContextMenuHost, type ContextMenuItem, type ContextMenuState } from "./sidebar/context-menu";
 import {
   BatchActionBar,
@@ -82,12 +81,13 @@ import {
   applyRowSelectionClick,
   flattenVisibleRowKeys,
   pruneSelection,
+  shouldCommitSelectionState,
   toggleRowSelection,
   type SelectionModifiers,
   type SelectionState,
 } from "../shared/sidebar-selection";
 import { useOwnHost } from "./own-host";
-import { TerminalIndexWatcher, type TerminalIndex } from "./terminal-index";
+import { TerminalIndexWatcher, sameTerminals, type TerminalIndex } from "./terminal-index";
 import { useWorktrees } from "./worktrees";
 import {
   displayedOrder,
@@ -148,6 +148,8 @@ const NO_TRAIL: readonly boolean[] = [];
 const ALWAYS_OPEN = () => true;
 /** No level pins in a flat list. */
 const NO_LEVEL_PINS: ReadonlyMap<string, number> = new Map();
+/** The pinned section draws no checkout runs. */
+const NO_LANES: Ctx["lane"] = { get: () => undefined, subscribe: () => () => {} };
 /** The flat list's own Inactive group: a flat list has no project to fold its quiet rows into. */
 const FLAT_INACTIVE_KEY = "inactive:flat";
 
@@ -253,20 +255,19 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     return { descendantSummary: summary, projectPendingPermissions: pendingProjects, agentStatus: statusMap };
   }, [tree, agentsByStatus]);
   // Unchanged values keep their object so only the rows whose numbers moved re-render.
-  const sharedSummary = useRef<ReadonlyMap<string, NodeDescendantSummary>>(new Map());
-  sharedSummary.current = shareUnchanged(sharedSummary.current, descendantSummary, sameDescendantSummary);
-  const summaryStore = useKeyedStore(sharedSummary.current);
+  const summaryStore = useSharedStore<NodeDescendantSummary>(descendantSummary, sameDescendantSummary);
   const workspaceRowStatus = useMemo(() => computeWorkspaceRowStatus(tree, agentStatus), [tree, agentStatus]);
-  const sharedRowStatus = useRef<ReadonlyMap<string, WorkspaceRowStatus>>(new Map());
-  sharedRowStatus.current = shareUnchanged(sharedRowStatus.current, workspaceRowStatus, sameWorkspaceRowStatus);
-  const rowStatusStore = useKeyedStore(sharedRowStatus.current);
+  const rowStatusStore = useSharedStore<WorkspaceRowStatus>(workspaceRowStatus, sameWorkspaceRowStatus);
   const pendingMap = useMemo(
     () => new Map([...projectPendingPermissions].map((key) => [key, true] as const)),
     [projectPendingPermissions],
   );
-  const sharedPending = useRef<ReadonlyMap<string, boolean>>(new Map());
-  sharedPending.current = shareUnchanged(sharedPending.current, pendingMap, (a, b) => a === b);
-  const pendingStore = useKeyedStore(sharedPending.current);
+  const pendingStore = useKeyedStore<boolean>(pendingMap);
+  const busyMap = useMemo(
+    () => new Map([...agentStatus].filter(([, s]) => s.activeTurn || s.bucket !== "done").map(([key]) => [key, true] as const)),
+    [agentStatus],
+  );
+  const busyAgents = useKeyedStore<true>(busyMap);
 
   const workspacesByProjectIndicator = useWorkspaces({
     where: inTree,
@@ -288,13 +289,12 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       ),
     [workspacesByProjectIndicator, projectAlias, tree, agentStatus, descendantSummary],
   );
-  const sharedUrgent = useRef<ReadonlyMap<string, Bucket>>(new Map());
-  sharedUrgent.current = shareUnchanged(sharedUrgent.current, projectUrgent, (a, b) => a === b);
-  const urgentStore = useKeyedStore(sharedUrgent.current);
+  const urgentStore = useKeyedStore<Bucket>(projectUrgent);
 
   // Terminals and scripts are not rows: the row that carries their workspace counts them. Only
   // workspaces in the tree count; the watcher re-renders the sidebar only when a chip would change.
   const [workspaceTerminals, setWorkspaceTerminals] = useState<TerminalIndex>(() => new Map());
+  const terminalStore = useSharedStore(workspaceTerminals, sameTerminals);
   // The agent each workspace row stands for: pinned rows open it rather than the workspace.
   const rowAgentByWorkspace = useMemo(() => {
     const map = new Map<string, string>();
@@ -323,9 +323,8 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
   const bgWorkAgents = useAgents({
     where: settings.showRunningItems ? hasBackgroundWork : NEVER,
   });
-  const backgroundWorkAgentKeys = useMemo(
-    () => new Set(bgWorkAgents.map((r) => r.key)),
-    [bgWorkAgents],
+  const backgroundWork = useKeyedStore<true>(
+    useMemo(() => new Map(bgWorkAgents.map((r) => [r.key, true] as const)), [bgWorkAgents]),
   );
 
   const retitleAvailable = useRetitleAvailable();
@@ -587,11 +586,33 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     }
     return keys;
   }, [olderScope, agentDay, workspaceDay, fullBlocks, isChatProject, settings.olderAfterDays]);
-  const isOlderRoot = useCallback((key: string) => olderRoots.has(key), [olderRoots]);
+  // The set is made again whenever the order changes; the rows only care when its members do.
+  const sharedOlder = useRef(olderRoots);
+  if (olderRoots.size !== sharedOlder.current.size || [...olderRoots].some((key) => !sharedOlder.current.has(key))) {
+    sharedOlder.current = olderRoots;
+  }
+  const older = sharedOlder.current;
+  const isOlderRoot = useCallback((key: string) => older.has(key), [older]);
 
   const activePath = useMemo(
     () => computeActivePath(fullBlocks, view.active.workspace?.key ?? null, view.active.agent?.key ?? null),
     [fullBlocks, view.active.workspace?.key, view.active.agent?.key],
+  );
+  const activePathStore = useKeyedStore<ActivePath>(
+    useMemo(() => {
+      const keys = [...activePath.ancestorProjects, ...activePath.ancestorNodes];
+      if (activePath.activeNodeKey) keys.push(activePath.activeNodeKey);
+      return new Map(keys.map((key) => [key, activePath] as const));
+    }, [activePath]),
+  );
+  const activeAgent = view.active.agent?.key;
+  const activeWorkspace = view.active.workspace?.key;
+  const activeProject = activeWorkspace ? workspaceProject.get(activeWorkspace) : undefined;
+  const activeKeys = useKeyedStore<true>(
+    useMemo(
+      () => new Map([activeAgent, activeWorkspace, activeProject].flatMap((key) => (key ? [[key, true] as const] : []))),
+      [activeAgent, activeWorkspace, activeProject],
+    ),
   );
 
   // A flat list has no project block to fold the quiet rows into, so the one group at its end takes
@@ -627,15 +648,17 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     (key: string) => blocks.filter((b) => hostOf(b.projectKey) === hostOf(key)),
     [blocks, hostOf],
   );
-  const projectIndex = useMemo(() => computeProjectIndex(blocks, hostOf), [blocks, hostOf]);
-  const moveProject = useCallback(
-    (key: string, delta: -1 | 1) => {
-      const shown = sectionOf(key).map((b) => rootOf(b.projectKey));
-      const host = hostOf(key);
-      order.save(reorderSection(baseOrder, move(shown, sectionSaved(baseOrder, host), rootOf(key), delta), host, hiddenRoots));
-    },
-    [sectionOf, hostOf, order, baseOrder, rootOf, hiddenRoots],
+  const projectIndex = useSharedStore(
+    useMemo(() => computeProjectIndex(blocks, hostOf), [blocks, hostOf]),
+    (a, b) => a.index === b.index && a.last === b.last,
   );
+  const latestMove = useRef<Ctx["moveProject"]>(() => {});
+  latestMove.current = (key, delta) => {
+    const shown = sectionOf(key).map((b) => rootOf(b.projectKey));
+    const host = hostOf(key);
+    order.save(reorderSection(baseOrder, move(shown, sectionSaved(baseOrder, host), rootOf(key), delta), host, hiddenRoots));
+  };
+  const moveProject = useCallback<Ctx["moveProject"]>((key, delta) => latestMove.current(key, delta), []);
   const projectsGroupOf = useCallback((projectKey: string) => projectsGroup(hostOf(projectKey)), [hostOf]);
 
   // Desktop drag. The pressed item's siblings are measured when the press begins, on the page, so
@@ -711,7 +734,8 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
   const pressed = useCallback(
     (target: DragTarget) => {
       pressedRef.current = target;
-      if (!compactRef.current) measureGroup(target.group);
+      // Only what a drag could move: measuring makes the browser lay the list out on every press.
+      if (!compactRef.current && (isProjectsGroup(target.group) || canDragSessionsRef.current)) measureGroup(target.group);
     },
     [measureGroup],
   );
@@ -843,11 +867,18 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
 
   const isProjectOpen = useCallback(
     (projectKey: string) => collapse.isProjectOpen(rootOf(projectKey)),
-    [collapse, rootOf],
+    [collapse.isProjectOpen, rootOf],
   );
   const toggleProject = useCallback(
     (projectKey: string) => collapse.toggleProject(rootOf(projectKey)),
-    [collapse, rootOf],
+    [collapse.toggleProject, rootOf],
+  );
+  // Rows hear about folds from here (`useFolds`), so folding one re-renders that row, not all of them.
+  const folds = useValueStore(
+    useMemo(
+      () => ({ isProjectOpen, isNodeOpen: collapse.isNodeOpen, isGroupOpen: collapse.isGroupOpen }),
+      [isProjectOpen, collapse.isNodeOpen, collapse.isGroupOpen],
+    ),
   );
   const openContextMenu = useCallback(
     (title: string, x: number, y: number, items: readonly ContextMenuItem[]) => {
@@ -882,8 +913,8 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       for (const [key, lane] of checkoutLanes(block.roots, collapsedNodes, rowWorktree)) all.set(key, lane);
     }
     return all;
-  }, [blocks, isProjectOpen, collapse, rowWorktree]);
-  const lane = useCallback((nodeKey: string) => lanes.get(nodeKey) ?? null, [lanes]);
+  }, [blocks, isProjectOpen, collapse.isNodeOpen, rowWorktree]);
+  const lane = useSharedStore<Lane>(lanes, (a, b) => a.joinAbove === b.joinAbove && a.joinBelow === b.joinBelow);
   const summaries = useMemo(() => {
     const byKey = new Map<string, { label: string; worktreePath: string | null }>();
     for (const b of rowBranches.values()) byKey.set(b.key, b);
@@ -895,13 +926,18 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     }
     return all;
   }, [fullBlocks, rowBranches]);
-  const branchesBelowOf = useCallback((nodeKey: string) => summaries.get(nodeKey) ?? null, [summaries]);
+  const branchesBelowStore = useSharedStore<readonly BranchBelow[]>(
+    summaries,
+    (a, b) => a.length === b.length && a.every((x, i) => x.label === b[i].label && x.worktreePath === b[i].worktreePath && x.count === b[i].count),
+  );
 
   const { t: te } = useTranslation(extText);
   const { t } = useTranslation(sidebarText);
   const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
+  // Ahead of `selection` by the anchor of the last plain click, which is not rendered.
   const selectionRef = useRef(selection);
-  selectionRef.current = selection;
+  const renderedSelection = useRef(selection);
+  if (renderedSelection.current !== selection) selectionRef.current = renderedSelection.current = selection;
   const rowDescriptorsRef = useRef(new Map<string, SelectedRowDescriptor>());
   const [descriptorTick, setDescriptorTick] = useState(0);
 
@@ -995,14 +1031,10 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
   }, []);
 
   const handleRowSelect = useCallback((key: string, modifiers: SelectionModifiers): boolean => {
-    const { next, shouldOpen } = applyRowSelectionClick(
-      selectionRef.current,
-      key,
-      visibleRowKeysRef.current,
-      modifiers,
-    );
+    const previous = selectionRef.current;
+    const { next, shouldOpen } = applyRowSelectionClick(previous, key, visibleRowKeysRef.current, modifiers);
     selectionRef.current = next;
-    setSelection(next);
+    if (shouldCommitSelectionState(previous, next)) setSelection(next);
     return shouldOpen;
   }, []);
 
@@ -1087,13 +1119,16 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     }
   }, [closeArchive, clearSelection]);
 
+  // The controller is a new object on every render.
+  const batchRef = useRef(batch);
+  batchRef.current = batch;
   const openBatchContextMenu = useCallback(
     (x: number, y: number) => {
       const count = selectionRef.current.selected.size;
       if (count === 0) return;
-      openContextMenu(te("batchMenuTitle", { n: count }), x, y, batch.buildBatchMenuItems());
+      openContextMenu(te("batchMenuTitle", { n: count }), x, y, batchRef.current.buildBatchMenuItems());
     },
-    [openContextMenu, te, batch],
+    [openContextMenu, te],
   );
 
   // Escape clears multiselect on web/Electron when no modal or context menu is open.
@@ -1120,7 +1155,10 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     [drag, dropMark],
   );
 
-  const p = useMemo(() => palette(view.theme.colors), [view.theme]);
+  // By value: Paseo hands over a new theme object with the same colors.
+  const colors = JSON.stringify(view.theme.colors);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const p = useMemo(() => palette(view.theme.colors), [colors]);
   const selectedCount = selection.selected.size;
   const terminalInTree = useCallback((workspaceKey: string) => workspaceRefs.has(workspaceKey), [workspaceRefs]);
 
@@ -1132,12 +1170,12 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
   }, []);
   const reveal = useCallback(
     (projectKey: string, rowKey: string) => {
-      if (!isProjectOpen(projectKey)) toggleProject(projectKey);
+      if (!folds.get().isProjectOpen(projectKey)) toggleProject(projectKey);
       setFlashKey(rowKey);
       if (flashTimer.current) clearTimeout(flashTimer.current);
       flashTimer.current = setTimeout(() => setFlashKey(null), FLASH_MS);
     },
-    [isProjectOpen, toggleProject],
+    [folds, toggleProject],
   );
   const scrollToRow = useCallback((key: string) => {
     let head: View | null = null;
@@ -1157,38 +1195,44 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     });
   }, []);
 
+  const nodeLookup = useKeyedStore(nodeByKey);
+  const { navigation } = view;
+  const { compact } = view.layout;
   const ctx: Ctx = useMemo(
     () => ({
-      view,
+      navigation,
       hostLabel,
       lane,
-      branchesBelow: branchesBelowOf,
+      branchesBelow: branchesBelowStore,
       projectsGroup: projectsGroupOf,
       p,
       g,
       settings,
-      activePath,
-      compact: view.layout.compact,
+      activePath: activePathStore,
+      activeKeys,
+      compact,
       workspaceRefs,
       projectRefs,
       agentRefs,
       agentWorkspace,
       workspaceProject,
-      workspaceTerminals,
+      workspaceTerminals: terminalStore,
       descendantSummary: summaryStore,
       workspaceStatus: rowStatusStore,
       projectPendingPermissions: pendingStore,
       projectUrgent: urgentStore,
-      backgroundWorkAgentKeys,
+      backgroundWork,
+      busyAgents,
       worktrees,
       retitleAvailable,
       hasPendingPermission,
       subagents,
-      isProjectOpen,
-      isNodeOpen: collapse.isNodeOpen,
+      subscribeFolds: folds.subscribe,
+      isProjectOpen: (key) => folds.get().isProjectOpen(key),
+      isNodeOpen: (key, hasChildren) => folds.get().isNodeOpen(key, hasChildren),
       toggleProject,
       toggleNode: collapse.toggleNode,
-      isGroupOpen: collapse.isGroupOpen,
+      isGroupOpen: (key) => folds.get().isGroupOpen(key),
       toggleGroup: collapse.toggleGroup,
       isLevelPinned,
       // A flat list has no project level, so its level pin puts the row in the pinned section. That
@@ -1196,12 +1240,11 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       toggleLevelPin:
         settings.projectGrouping === "flat"
           ? (key: string) => {
-              const pinKey = flatPinKey(key, nodeByKey);
-              collapse.setTopPinned([pinKey], !topPinSet.has(pinKey));
+              const pinKey = flatPinKey(key, nodeLookup);
+              collapse.setTopPinned([pinKey], !isTopPinned(pinKey));
             }
           : collapse.toggleLevelPin,
-      topPinSet,
-      nodeByKey,
+      nodeByKey: nodeLookup,
       isTopPinned,
       setTopPinned: collapse.setTopPinned,
       isChatProject,
@@ -1215,8 +1258,6 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       startReorder,
       moveProject,
       projectIndex,
-      dragMove,
-      dragEnd,
       register,
       pressed,
       guard,
@@ -1235,35 +1276,37 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       markRead,
     }),
     [
-      view,
+      navigation,
+      compact,
       hostLabel,
       lane,
-      branchesBelowOf,
+      branchesBelowStore,
       projectsGroupOf,
       p,
       g,
       settings,
-      activePath,
+      activePathStore,
+      activeKeys,
       workspaceRefs,
       projectRefs,
       agentRefs,
       agentWorkspace,
       workspaceProject,
-      workspaceTerminals,
+      terminalStore,
       summaryStore,
       rowStatusStore,
       pendingStore,
       urgentStore,
-      backgroundWorkAgentKeys,
+      backgroundWork,
+      busyAgents,
       worktrees,
       retitleAvailable,
       hasPendingPermission,
       subagents,
-      isProjectOpen,
-      collapse.isNodeOpen,
+      folds,
+      nodeLookup,
       toggleProject,
       collapse.toggleNode,
-      collapse.isGroupOpen,
       collapse.toggleGroup,
       isLevelPinned,
       collapse.toggleLevelPin,
@@ -1280,8 +1323,6 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       startReorder,
       moveProject,
       projectIndex,
-      dragMove,
-      dragEnd,
       register,
       pressed,
       guard,
@@ -1317,7 +1358,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       ...ctx,
       pinnedScope: true,
       g: { ...ctx.g, slotX: (depth: number) => ctx.g.slotX(depth) - step, connectorX: (column: number) => ctx.g.connectorX(column) - step },
-      lane: () => null,
+      lane: NO_LANES,
       isNodeOpen: (key: string) => ctx.isGroupOpen(`pin:${key}`),
       toggleNode: (key: string) => ctx.toggleGroup(`pin:${key}`),
       canDragSessions: false,
@@ -1475,7 +1516,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
 }
 
 /** The key the pinned section moves a row by: its carrier agent for a workspace row, else the row itself. */
-function flatPinKey(key: string, nodeByKey: ReadonlyMap<string, TreeNode>): string {
+function flatPinKey(key: string, nodeByKey: Ctx["nodeByKey"]): string {
   const node = nodeByKey.get(key);
   return node?.kind === "workspace" && node.agentKey ? node.agentKey : key;
 }

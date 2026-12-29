@@ -13,6 +13,16 @@ export type TerminalIndex = ReadonlyMap<string, WorkspaceTerminals>;
 
 const SEP = "\u0000";
 
+/** Whether two entries draw the same chips: the counts, and the first of each kind (what a press opens). */
+export function sameTerminals(a: WorkspaceTerminals, b: WorkspaceTerminals): boolean {
+  return (
+    a.terminals.length === b.terminals.length &&
+    a.scripts.length === b.scripts.length &&
+    a.terminals[0]?.key === b.terminals[0]?.key &&
+    a.scripts[0]?.key === b.scripts[0]?.key
+  );
+}
+
 /** What the chips show: per workspace, the counts and the first of each kind. */
 export function terminalSignature(index: TerminalIndex): string {
   return [...index]

@@ -120,22 +120,30 @@ export function useAgentSubagents(subagents: ProviderSubagents, ref: AgentRef | 
   return useSyncExternalStore(subagents.subscribe, get, get);
 }
 
-/** Seeds a row's sub-agents once when the app can list them. */
-export function useSeedSubagents(ref: AgentRef | null, subagents: ProviderSubagents, enabled: boolean): void {
-  const key = enabled && ref ? ref.key : null;
+/**
+ * Seeds a row's sub-agents once when the app can list them, and only when the row is `busy`: asking
+ * for every row sent one request per session each time the sidebar loaded.
+ */
+export function useSeedSubagents(ref: AgentRef | null, subagents: ProviderSubagents, enabled: boolean, busy: boolean): void {
+  const key = ref?.key ?? null;
+  const seeded = useRef<string | null>(null);
   useEffect(() => {
-    if (!key || !ref) return;
+    // Turning the setting off drops what was seeded.
+    if (!enabled) seeded.current = null;
+    if (!enabled || !busy || !key || !ref || seeded.current === key) return;
     let alive = true;
     const seed = async () => {
       // Apps before Paseo 0.23 have no `providerSubagents`.
       const listed = await getPaseoClient(ref.hostId).agents.ref(ref.id).providerSubagents?.list();
-      if (alive && listed) subagents.seed(ref, listed.subagents);
+      if (!alive) return;
+      seeded.current = key;
+      if (listed) subagents.seed(ref, listed.subagents);
     };
     seed().catch(() => {});
     return () => { alive = false; };
     // `subagents` changes on every update; seeding once per row is enough.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, enabled, busy]);
 }
 
 /** The agent's live background work, subscribed only while its snapshot counts some. */

@@ -21,6 +21,12 @@ features or behavior changes go in a minor release (0.2.0).
   more than one top-level agent (a second chat started there) has those extra agents only as tabs,
   and the row now always opens the first of them.
 
+- The sidebar redraws only the rows that changed. Opening a session, folding a row, a turn starting or
+  ending, a sub-agent's progress and the one-minute worktree refresh each redrew every row, because
+  one value shared by all rows was new on every render.
+- Loading the sidebar no longer asks Paseo for the sub-agents of every session, only of those with a
+  turn running or something to look at.
+
 ### Fixed
 
 - The sidebar works on Paseo 0.23. Paseo 0.23 lets plugins list an agent's provider sub-agents, in a

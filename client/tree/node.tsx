@@ -11,7 +11,10 @@ import {
   type Ctx,
   PINNED_GROUP,
   type RunningBadge,
+  NO_ACTIVE_PATH,
+  useFolds,
 } from "./context";
+import { useKeyed } from "../keyed-store";
 import { DragItem } from "./row";
 import { runningFoldKeys, useRunning, RunningRow, RunningMoreRow } from "./running";
 import { WorkspaceRow, AgentRow } from "./session-rows";
@@ -36,14 +39,15 @@ export const Node = memo(function Node({
   ctx: Ctx;
 }) {
   const hasChildren = node.children.length > 0;
-  const open = ctx.isNodeOpen(node.key, hasChildren);
+  const open = useFolds(ctx, () => ctx.isNodeOpen(node.key, hasChildren));
+  const activePath = useKeyed(ctx.activePath, node.key) ?? NO_ACTIVE_PATH;
   const visibleChildren = visibleChildrenForNode(
     node,
     open,
-    ctx.activePath,
+    activePath,
     ctx.settings.keepActiveVisibleWhenCollapsed,
   );
-  const lane = ctx.lane(node.key);
+  const lane = useKeyed(ctx.lane, node.key) ?? null;
   const here = node.kind === "workspace" ? node.key : (ctx.agentWorkspace.get(node.key) ?? place);
   const trail = useMemo<Trail>(() => ({ continues: trailContinues, last: trailLast }), [trailContinues, trailLast]);
   const childContinues = useMemo(() => [...trailContinues, !trailLast], [trailContinues, trailLast]);
@@ -55,7 +59,9 @@ export const Node = memo(function Node({
   // own: open by default while something works, folded when it only waits (a heartbeat).
   const runningKeys = runningFoldKeys(node.key, ctx.pinnedScope);
   const runningDefault = runningOpenByDefault(running);
-  const runningOpen = runningDefault ? !ctx.isGroupOpen(runningKeys.closed) : ctx.isGroupOpen(runningKeys.opened);
+  const runningOpen = useFolds(ctx, () =>
+    runningDefault ? !ctx.isGroupOpen(runningKeys.closed) : ctx.isGroupOpen(runningKeys.opened),
+  );
   const toggleRunning = useCallback(
     () => ctx.toggleGroup(runningDefault ? runningKeys.closed : runningKeys.opened),
     [ctx, runningDefault, runningKeys.closed, runningKeys.opened],

@@ -11,6 +11,16 @@
 // rows that are not agents are workspaces with none: under the agent that created them, or else in
 // their project's idle group.
 
+const NO_PROJECT_PREFIX = "no-project:";
+
+/** The project key a workspace is drawn under. Paseo 0.22+ has workspaces with no project: they share one key per host. */
+export const workspaceProjectKey = (w: { readonly project: { readonly key: string } | null; readonly hostId: string }): string =>
+  w.project?.key ?? `${NO_PROJECT_PREFIX}${w.hostId}`;
+
+/** The host of a `workspaceProjectKey` that stands for no project; null for a real project's key. */
+export const noProjectHostId = (projectKey: string): string | null =>
+  projectKey.startsWith(NO_PROJECT_PREFIX) ? projectKey.slice(NO_PROJECT_PREFIX.length) : null;
+
 export interface TreeInput {
   /** Workspace keys in display order. */
   readonly workspaces: readonly string[];

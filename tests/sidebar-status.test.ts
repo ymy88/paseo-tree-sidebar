@@ -42,5 +42,6 @@ test("workspace attention shows only when the row's own agent is unread", () => 
   assert.equal(workspaceIndicator("attention", "done"), null);
   assert.equal(workspaceIndicator("attention", "attention"), "attention");
   assert.equal(workspaceIndicator("running", "done"), "running");
+  assert.equal(workspaceIndicator("waiting", "done"), null);
   assert.equal(workspaceIndicator(undefined, "attention"), null);
 });

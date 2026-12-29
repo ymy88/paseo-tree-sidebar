@@ -3,7 +3,7 @@ import { memo, useContext, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useAgent, useHosts, useProject, useTranslation, useWorkspace, type ProjectRef } from "@getpaseo/plugin/client";
 import { Icon, copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { type ProjectTree, type TreeNode, type TreePointer } from "../../shared/tree";
+import { noProjectHostId, type ProjectTree, type TreeNode, type TreePointer } from "../../shared/tree";
 import { visibleRootsForProject } from "../../shared/sidebar-logic";
 import { ProviderMark, StatusMark, agentBucket } from "../marks";
 import type { Bucket } from "../look";
@@ -100,11 +100,15 @@ export const ProjectBlock = memo(function ProjectBlock({ project, ctx }: { proje
   const group = ctx.rootGroup(project.projectKey);
   const projectPending = useKeyed(ctx.projectPendingPermissions, project.projectKey) ?? false;
   const hasPendingPermission = !open && projectPending;
-  if (!ref) return null;
+  if (!ref && noProjectHostId(project.projectKey) === null) return null;
   return (
     <DragItem target={target} inset={0} paddingBottom={hasVisibleBody ? g.projectBlockGap : 2} ctx={ctx}>
       <DragTargetContext.Provider value={target}>
-        <ProjectRow reference={ref} open={open} hasPendingPermission={hasPendingPermission} ctx={ctx} />
+        {ref ? (
+          <ProjectRow reference={ref} open={open} hasPendingPermission={hasPendingPermission} ctx={ctx} />
+        ) : (
+          <NoProjectRow projectKey={project.projectKey} open={open} hasPendingPermission={hasPendingPermission} ctx={ctx} />
+        )}
       </DragTargetContext.Provider>
       {hasVisibleBody ? (
         // The project's line leaves its chevron and runs down to the first row.
@@ -121,7 +125,7 @@ export const ProjectBlock = memo(function ProjectBlock({ project, ctx }: { proje
           }}
         />
       ) : null}
-      {open && empty ? (
+      {open && empty && ref ? (
         <TrailContext.Provider value={EMPTY_LAST_TRAIL}>
           <StartChatRow reference={ref} ctx={ctx} />
         </TrailContext.Provider>
@@ -554,5 +558,82 @@ export const ProjectRow = memo(function ProjectRow({
     </View>
     </ContextMenuArea>
     </>
+  );
+});
+
+/** The header of a host's workspaces that belong to no project: it folds and moves like a project's,
+ *  but has no folder to start a session in, copy, hide or remove. */
+const NoProjectRow = memo(function NoProjectRow({
+  projectKey,
+  open,
+  hasPendingPermission,
+  ctx,
+}: {
+  projectKey: string;
+  open: boolean;
+  hasPendingPermission: boolean;
+  ctx: Ctx;
+}) {
+  const { t } = useTranslation(sidebarText);
+  const host = ctx.hostLabel(noProjectHostId(projectKey) ?? "");
+  const name = host ? `${t("noProject")} · ${host}` : t("noProject");
+  const [hovered, setHovered] = useState(false);
+  const { index, last } = ctx.projectIndex.get(projectKey) ?? { index: 0, last: 0 };
+  const dragSource = useDragSource(useContext(DragTargetContext), ctx);
+  const projectUrgency = useKeyed(ctx.projectUrgent, projectKey);
+  const urgent: Bucket = open ? "done" : hasPendingPermission ? "needs_input" : (projectUrgency ?? "done");
+  const activeKey = ctx.view.active.workspace?.key ?? null;
+  const holdsActive = !open && activeKey !== null && ctx.workspaceProject.get(activeKey) === projectKey;
+  const { p, g } = ctx;
+  return (
+    <View
+      {...dragSource}
+      style={{ marginBottom: g.projectGapBelow }}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open, selected: holdsActive }}
+        accessibilityLabel={name}
+        onPress={ctx.guard(() => (ctx.reordering ? undefined : ctx.toggleProject(projectKey)))}
+        style={({ pressed }) => ({
+          minHeight: g.rowMinHeight,
+          paddingVertical: g.rowPaddingY,
+          paddingLeft: 8,
+          paddingRight: 64,
+          borderRadius: 7,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 7,
+          backgroundColor: pressed ? p.pressed : hovered ? p.hover : "transparent",
+        })}
+      >
+        <View style={{ width: 16, height: 16, alignItems: "center", justifyContent: "center" }}>
+          <Icon
+            name={ctx.reordering ? "GripVertical" : open ? "ChevronDown" : "ChevronRight"}
+            size={14}
+            color={hovered ? p.foreground : p.muted}
+          />
+        </View>
+        <Text
+          numberOfLines={1}
+          selectable={false}
+          style={{ flex: 1, color: holdsActive ? p.foreground : p.muted, fontSize: g.titleFontSize, fontWeight: "600", textAlign: "left" }}
+        >
+          {t("noProject")}
+        </Text>
+      </Pressable>
+      {ctx.reordering ? (
+        <View style={{ position: "absolute", right: 6, top: Math.max(2, Math.round((g.rowMinHeight - 24) / 2)), flexDirection: "row", gap: 2 }}>
+          <MoveButton up disabled={index === 0} onPress={() => ctx.moveProject(projectKey, -1)} p={p} />
+          <MoveButton up={false} disabled={index >= last} onPress={() => ctx.moveProject(projectKey, 1)} p={p} />
+        </View>
+      ) : urgent !== "done" ? (
+        <View pointerEvents="none" style={{ position: "absolute", right: 38, top: g.rowPaddingY }}>
+          <StatusMark bucket={urgent} p={p} />
+        </View>
+      ) : null}
+    </View>
   );
 });

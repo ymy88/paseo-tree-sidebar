@@ -26,9 +26,9 @@ export interface ProviderSubagents {
 }
 
 /**
- * Provider sub-agents per host, from `agent.provider_subagents.update` events. Paseo 0.17 does not
- * expose the list request to plugins, so sub-agents started before the subscription appear at
- * their next update; `useSeedSubagents` fills that gap when a host exposes the list.
+ * Provider sub-agents per host, from `agent.provider_subagents.update` events. Sub-agents started
+ * before the subscription appear at their next update; `useSeedSubagents` fills that gap on apps
+ * that can list them (Paseo 0.23+).
  */
 export function useProviderSubagents(enabled: boolean): ProviderSubagents {
   const hosts = useHosts();
@@ -120,31 +120,18 @@ export function useAgentSubagents(subagents: ProviderSubagents, ref: AgentRef | 
   return useSyncExternalStore(subagents.subscribe, get, get);
 }
 
-interface SubagentLister {
-  list(): Promise<readonly ProviderSubagent[]>;
-}
-
-/** The list call a future Paseo may add to the agent handle; absent in 0.17. */
-function subagentLister(ref: AgentRef): SubagentLister | null {
-  const handle = getPaseoClient(ref.hostId).agents.ref(ref.id) as unknown as { providerSubagents?: Partial<SubagentLister> };
-  const api = handle.providerSubagents;
-  return api && typeof api.list === "function" ? (api as SubagentLister) : null;
-}
-
-/** Seeds a row's sub-agents once when the host can list them. */
+/** Seeds a row's sub-agents once when the app can list them. */
 export function useSeedSubagents(ref: AgentRef | null, subagents: ProviderSubagents, enabled: boolean): void {
   const key = enabled && ref ? ref.key : null;
   useEffect(() => {
     if (!key || !ref) return;
-    let lister: SubagentLister | null = null;
-    try {
-      lister = subagentLister(ref);
-    } catch {
-      return;
-    }
-    if (!lister) return;
     let alive = true;
-    lister.list().then((list) => { if (alive) subagents.seed(ref, list); }).catch(() => {});
+    const seed = async () => {
+      // Apps before Paseo 0.23 have no `providerSubagents`.
+      const listed = await getPaseoClient(ref.hostId).agents.ref(ref.id).providerSubagents?.list();
+      if (alive && listed) subagents.seed(ref, listed.subagents);
+    };
+    seed().catch(() => {});
     return () => { alive = false; };
     // `subagents` changes on every update; seeding once per row is enough.
     // eslint-disable-next-line react-hooks/exhaustive-deps

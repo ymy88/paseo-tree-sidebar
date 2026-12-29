@@ -1,7 +1,7 @@
 // Row marks shared by the tree and the free chat section.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, Easing, Platform, Text, View } from "react-native";
-import type { PluginAgentSnapshot } from "@getpaseo/plugin";
+import type { PluginAgentSnapshot, WorkspaceIndicator } from "@getpaseo/plugin";
 import { useTranslation } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import type { WorktreeInfo } from "../shared/project-rpc";
@@ -131,8 +131,10 @@ export function agentBucket(
  * Paseo also raises it for a finished sub-agent there, which `agentBucket` leaves quiet. Unread
  * rows further down still show through the folded row's own summary.
  */
-export function workspaceIndicator(indicator: Bucket | null | undefined, rootBucket: Bucket | null | undefined): Bucket | null {
+export function workspaceIndicator(indicator: WorkspaceIndicator | null | undefined, rootBucket: Bucket | null | undefined): Bucket | null {
   if (indicator === "attention") return rootBucket === "attention" ? "attention" : null;
+  // Waiting on work it started: nothing for the user to act on, so it stays quiet.
+  if (indicator === "waiting") return null;
   return indicator ?? null;
 }
 

@@ -16,6 +16,8 @@ import {
   buildTree,
   checkoutLanes,
   hoistLevelPins,
+  noProjectHostId,
+  workspaceProjectKey,
   worktreeProjectAliases,
   type Lane,
   type ProjectRoot,
@@ -163,7 +165,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
   // Ordered lists, then the same entities grouped by each relation the tree needs.
   const workspaceOrder = useWorkspaces({ where: inTree, orderBy: ["createdAt", "desc"] });
   const agentOrder = useAgents({ where: visibleAgent, orderBy: ["createdAt", "asc"] });
-  const byProject = useWorkspaces({ where: inTree, groupBy: (w) => w.project.key });
+  const byProject = useWorkspaces({ where: inTree, groupBy: workspaceProjectKey });
   const byCreator = useWorkspaces({
     where: inTree,
     groupBy: (w) => w.parentAgent?.key ?? ROOT,
@@ -268,7 +270,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
 
   const workspacesByProjectIndicator = useWorkspaces({
     where: inTree,
-    groupBy: (w) => `${w.project.key}${PROJECT_INDICATOR_SEP}${w.indicator}`,
+    groupBy: (w) => `${workspaceProjectKey(w)}${PROJECT_INDICATOR_SEP}${w.indicator}`,
   });
   const projectUrgent = useMemo(
     () =>
@@ -371,7 +373,13 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     return map;
   }, [byRoot]);
   const order = useProjectOrder();
-  const rootOf = useCallback((key: string) => projectRoot.get(key)?.orderKey ?? key, [projectRoot]);
+  const rootOf = useCallback(
+    (key: string) => {
+      const host = noProjectHostId(key);
+      return host !== null ? projectOrderKey(host, "") : (projectRoot.get(key)?.orderKey ?? key);
+    },
+    [projectRoot],
+  );
   // The chat folder's project, on any host: drawn as "General", last until it is given a place.
   const isChatProject = useCallback(
     (key: string) => chatDir !== null && projectRoot.get(key)?.root === chatDir,
@@ -443,7 +451,7 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
     [hosts, multiHost],
   );
   const hostOf = useCallback(
-    (projectKey: string) => (hostSections ? (projectRefs.get(projectKey)?.hostId ?? null) : null),
+    (projectKey: string) => (hostSections ? (projectRefs.get(projectKey)?.hostId ?? noProjectHostId(projectKey)) : null),
     [hostSections, projectRefs],
   );
   const hiddenKeys = useMemo(() => hiddenKeySet(order.hidden), [order.hidden]);

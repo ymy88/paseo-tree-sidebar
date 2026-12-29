@@ -23,6 +23,10 @@ features or behavior changes go in a minor release (0.2.0).
 
 ### Fixed
 
+- The sidebar works on Paseo 0.23. Paseo 0.23 lets plugins list an agent's provider sub-agents, in a
+  shape the sidebar did not expect, and the whole sidebar failed to render (`list is not iterable`).
+- A workspace that belongs to no project (Paseo 0.22 and later), on any connected host, made the
+  whole sidebar fail to render; such workspaces now sit in a **No project** block, one per host.
 - A row's details card no longer stays open after the pointer has left the row. A resort or a pin
   that moves the row while the pointer rests on it makes the browser skip the leave event, and the
   row's measured rect can come back after the pointer has already gone. The card and the row's hover

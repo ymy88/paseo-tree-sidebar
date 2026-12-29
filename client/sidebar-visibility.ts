@@ -2,6 +2,7 @@
 // React or react-native, so tests import it directly.
 import { legacyRoot } from "../shared/project-order";
 import { hiddenProjectKey, type HiddenProject } from "../shared/project-rpc";
+import { noProjectHostId } from "../shared/tree";
 
 /** Host-scoped keys of the hidden projects: ids alone can repeat across hosts. */
 export function hiddenKeySet(hidden: readonly HiddenProject[]): ReadonlySet<string> {
@@ -13,13 +14,14 @@ export function isHiddenProject(ref: { hostId: string; id: string }, hiddenKeys:
   return hiddenKeys.has(hiddenProjectKey(ref.hostId, ref.id));
 }
 
-/** The project blocks to draw: known projects that are not hidden, in the given order. */
+/** The project blocks to draw, in the given order: known projects that are not hidden, and workspaces with no project. */
 export function visibleProjectBlocks<B extends { projectKey: string }>(
   blocks: readonly B[],
   projectRefs: ReadonlyMap<string, { hostId: string; id: string }>,
   hiddenKeys: ReadonlySet<string>,
 ): B[] {
   return blocks.filter((b) => {
+    if (noProjectHostId(b.projectKey) !== null) return true;
     const ref = projectRefs.get(b.projectKey);
     return ref !== undefined && !isHiddenProject(ref, hiddenKeys);
   });

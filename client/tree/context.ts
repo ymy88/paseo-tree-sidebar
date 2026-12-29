@@ -136,7 +136,7 @@ export interface Ctx {
   projectPendingPermissions: KeyedStore<boolean>;
   /** Most urgent workspace indicator per project computed once at top level. */
   projectUrgent: KeyedStore<Bucket>;
-  /** Agents that currently have live background work, replacing per-node `useAgent` hooks. */
+  /** Agents that currently have live background work; absent while their host is offline. */
   backgroundWork: KeyedStore<true>;
   /** Agents with a turn running or something to look at. */
   busyAgents: KeyedStore<true>;

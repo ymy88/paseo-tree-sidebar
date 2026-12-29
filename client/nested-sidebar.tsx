@@ -323,8 +323,13 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
   const bgWorkAgents = useAgents({
     where: settings.showRunningItems ? hasBackgroundWork : NEVER,
   });
+  // Only on hosts that are online, so a row subscribes again when its host comes back.
+  const hosts = useHosts();
   const backgroundWork = useKeyedStore<true>(
-    useMemo(() => new Map(bgWorkAgents.map((r) => [r.key, true] as const)), [bgWorkAgents]),
+    useMemo(() => {
+      const online = new Set(hosts.filter((h) => h.status === "online").map((h) => h.serverId));
+      return new Map(bgWorkAgents.filter((r) => online.has(r.hostId)).map((r) => [r.key, true] as const));
+    }, [bgWorkAgents, hosts]),
   );
 
   const retitleAvailable = useRetitleAvailable();
@@ -442,7 +447,6 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
 
   // With one host every project is on it, so it goes unsaid. With more, host section headers
   // are shown only when enabled; menus and remove dialogs still name the host to disambiguate.
-  const hosts = useHosts();
   const multiHost = hosts.length > 1;
   const hostSections = multiHost && settings.showHostHeaders;
   const hostLabel = useCallback(

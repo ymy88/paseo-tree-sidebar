@@ -13,6 +13,11 @@ import {
 const EMPTY: SubagentIndex = new Map();
 const NO_WORK: readonly BackgroundWorkItem[] = [];
 
+/** A host can disconnect or be removed between the render that saw it online and the effect that subscribes to it. */
+function isHostUnavailable(error: unknown): boolean {
+  return /^(?:Error: )?(?:Paseo host is disconnected|Unknown Paseo host):/.test(String(error));
+}
+
 export interface ProviderSubagents {
   /** Host id → sub-agent index, as of the last render. */
   readonly byHost: ReadonlyMap<string, SubagentIndex>;
@@ -48,25 +53,30 @@ export function useProviderSubagents(enabled: boolean): ProviderSubagents {
     if (!enabled) return;
     const lifetime = new AbortController();
     for (const hostId of JSON.parse(onlineHosts) as string[]) {
-      const subscription = getPaseoClient(hostId).observeEvents(["agent.provider_subagents.update"], { signal: lifetime.signal });
-      subscription.subscribe({
-        snapshot() {},
-        update(message) {
-          if (lifetime.signal.aborted || message.type !== "agent.provider_subagents.update") return;
-          const update = message.payload as ProviderSubagentUpdate;
-          if (update.kind === "timeline") return;
-          setByHost((current) => {
-            const index = current.get(hostId) ?? EMPTY;
-            const next = applySubagentUpdate(index, update);
-            if (next === index) return current;
-            const result = new Map(current);
-            result.set(hostId, next);
-            return result;
-          });
-        },
-        error() {},
-      });
-      lifetime.signal.addEventListener("abort", () => void subscription.release().catch(() => {}), { once: true });
+      try {
+        const subscription = getPaseoClient(hostId).observeEvents(["agent.provider_subagents.update"], { signal: lifetime.signal });
+        lifetime.signal.addEventListener("abort", () => void subscription.release().catch(() => {}), { once: true });
+        subscription.subscribe({
+          snapshot() {},
+          update(message) {
+            if (lifetime.signal.aborted || message.type !== "agent.provider_subagents.update") return;
+            const update = message.payload as ProviderSubagentUpdate;
+            if (update.kind === "timeline") return;
+            setByHost((current) => {
+              const index = current.get(hostId) ?? EMPTY;
+              const next = applySubagentUpdate(index, update);
+              if (next === index) return current;
+              const result = new Map(current);
+              result.set(hostId, next);
+              return result;
+            });
+          },
+          error() {},
+        });
+      } catch (error) {
+        // Subscribed again once the host is back online.
+        if (!isHostUnavailable(error)) throw error;
+      }
     }
     return () => lifetime.abort();
   }, [onlineHosts, enabled]);
@@ -158,10 +168,17 @@ export function useBackgroundWork(ref: AgentRef | null, count: number, enabled: 
       return;
     }
     let alive = true;
-    const unsubscribe = getPaseoClient(hostId).agents.ref(agentId).backgroundWork.subscribe(
-      (next) => { if (alive) setItems(next); },
-      { onError: () => { if (alive) setItems(NO_WORK); } },
-    );
+    let unsubscribe: () => void;
+    try {
+      unsubscribe = getPaseoClient(hostId).agents.ref(agentId).backgroundWork.subscribe(
+        (next) => { if (alive) setItems(next); },
+        { onError: () => { if (alive) setItems(NO_WORK); } },
+      );
+    } catch (error) {
+      if (!isHostUnavailable(error)) throw error;
+      setItems(NO_WORK);
+      return;
+    }
     return () => {
       alive = false;
       unsubscribe();

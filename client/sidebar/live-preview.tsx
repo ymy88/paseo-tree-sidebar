@@ -279,7 +279,7 @@ function PreviewRowView({
           )}
         </>
       ) : layout === "quiet" ? (
-        // Minimal: title, pins and status; the rest waits in the card the tree opens on hover.
+        // Minimal: title, pins and status.
         <>
           {title}
           {row.hovered ? null : pins}

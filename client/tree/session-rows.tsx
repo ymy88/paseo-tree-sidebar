@@ -3,12 +3,11 @@ import { memo, useEffect, useMemo, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useAgent, usePaseo, useTranslation, useWorkspace, type TerminalRef } from "@getpaseo/plugin/client";
 import { Icon, copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { worktreeKey, type WorktreeInfo } from "../../shared/project-rpc";
+import { worktreeKey } from "../../shared/project-rpc";
 import { type Lane, type TreeNode } from "../../shared/tree";
 import { shownBranches } from "../../shared/sidebar-perf";
-import { worktreeBadge, worktreeColor, type Palette, type WorktreeBadgeSpec } from "../look";
+import { worktreeBadge, worktreeColor } from "../look";
 import { shortCount } from "../../shared/sidebar-logic";
-import { CardDiff, CardLine, CardTitle } from "./hover-card";
 import {
   ProviderMark,
   StatusMark,
@@ -39,7 +38,6 @@ import {
   HostChip,
   ForeignProjectChip,
   PinnedProjectChip,
-  ProjectName,
   SUB_LINE,
   SubLine,
   pinnedProject,
@@ -361,20 +359,6 @@ export const WorkspaceRow = memo(function WorkspaceRow({
           ? ctx.openBatchContextMenu(x, y)
           : ctx.openContextMenu(label, x, y, buildMenuItems())
       }
-      card={() => (
-        <>
-          <CardTitle
-            mark={rootAgent && root?.provider ? <ProviderMark provider={root.provider} p={p} /> : <Glyph name="FolderGit2" ctx={ctx} />}
-            title={label}
-            p={p}
-          />
-          <CardProject projectKey={pinnedProject(node, depth, ctx)} ctx={ctx} />
-          <CardBranch worktree={worktree} badge={badge} fallback={ws.branch} p={p} />
-          <CardLine icon="Folder" p={p}>{ws.directory}</CardLine>
-          {ws.additions !== null && ws.deletions !== null ? <CardDiff additions={ws.additions} deletions={ws.deletions} p={p} /> : null}
-          <CardTerminals workspaceKey={node.key} ctx={ctx} />
-        </>
-      )}
       ctx={ctx}
     >
       {(hovered) => {
@@ -445,7 +429,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
             </>
           );
         } else {
-          // Minimal: title, pins and status only; the rest is in the card. Two lines: a quiet second
+          // Minimal: title, pins and status only. Two lines: a quiet second
           // line, only when the row has something for it.
           const project = pinnedProject(node, depth, ctx);
           // Project, branch and folder on the left of the second line; the host closes it on the right.
@@ -718,16 +702,6 @@ export const AgentRow = memo(function AgentRow({
           ? ctx.openBatchContextMenu(x, y)
           : ctx.openContextMenu(agent.label, x, y, buildMenuItems())
       }
-      card={() => (
-        <>
-          <CardTitle mark={<ProviderMark provider={agent.provider} p={p} />} title={agent.label} p={p} />
-          <CardProject projectKey={pinnedProject(node, depth, ctx) ?? node.foreignProject} ctx={ctx} />
-          <CardBranch worktree={worktree} badge={badge} p={p} />
-          <CardLine icon="Folder" p={p}>{agent.cwd}</CardLine>
-          {ownDiff ? <CardDiff additions={ownDiff.additions} deletions={ownDiff.deletions} p={p} /> : null}
-          <CardTerminals workspaceKey={ownWorkspace} ctx={ctx} />
-        </>
-      )}
       ctx={ctx}
     >
       {(hovered) => {
@@ -919,39 +893,6 @@ export function DiffCount({
       <Text style={{ color: ctx.p.success }}>+{n(additions)}</Text>
       <Text style={{ color: ctx.p.danger }}> -{n(deletions)}</Text>
     </Text>
-  );
-}
-
-type GitWorktree = Extract<WorktreeInfo, { kind: "git" }>;
-
-/** The card's branch line: the worktree badge's branch in its color, else Paseo's branch. */
-function CardBranch({ worktree, badge, fallback, p }: { worktree: GitWorktree | null; badge: WorktreeBadgeSpec | null; fallback?: string | null; p: Palette }) {
-  const { t } = useTranslation(sidebarText);
-  if (worktree && badge) {
-    const linked = badge.tone === "linked";
-    return (
-      <CardLine icon={linked ? "FolderGit2" : "GitBranch"} color={linked ? worktreeColor(p, worktree.worktreePath) : undefined} p={p}>
-        {badge.detached ? t("worktreeDetached", { head: badge.label }) : badge.label}
-      </CardLine>
-    );
-  }
-  return fallback ? <CardLine icon="GitBranch" p={p}>{fallback}</CardLine> : null;
-}
-
-/** The card's project line, for rows that name a project: pinned rows and sessions in another project. */
-function CardProject({ projectKey, ctx }: { projectKey: string | null | undefined; ctx: Ctx }) {
-  const reference = projectKey ? ctx.projectRefs.get(projectKey) : undefined;
-  return reference ? <CardLine icon="Box" p={ctx.p}><ProjectName reference={reference} /></CardLine> : null;
-}
-
-/** The card's terminal and script counts. */
-function CardTerminals({ workspaceKey, ctx }: { workspaceKey: string | null; ctx: Ctx }) {
-  const shown = useHasTerminalChips(workspaceKey, ctx);
-  if (!workspaceKey || !shown) return null;
-  return (
-    <View style={{ flexDirection: "row", gap: 10, paddingLeft: 2 }}>
-      <TerminalChips workspaceKey={workspaceKey} height={17} ctx={ctx} />
-    </View>
   );
 }
 

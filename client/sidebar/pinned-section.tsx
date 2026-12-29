@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
+import { memo, useCallback, useMemo, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import {
   useAgent,
@@ -19,7 +19,7 @@ import { ProviderMark, StatusMark, agentBucket, isAgentTurnActive, mostUrgent, w
 import { ContextMenuArea, type ContextMenuItem } from "./context-menu";
 import { extText } from "./ext-strings";
 import { runAiRetitle, useRetitleAvailable } from "../retitle";
-import { CardLine, CardTitle, RowCard, useRowCard } from "../tree/hover-card";
+import { useRowHover } from "../tree/row-hover";
 import { SUB_LINE } from "../tree/row";
 import { openWorkspaceRow } from "../row-open";
 
@@ -169,8 +169,7 @@ const PinnedRow = memo(function PinnedRow({
   const toast = useToast();
   const { t: te } = useTranslation(extText);
   const retitleAvailable = useRetitleAvailable();
-  const [hovered, setHovered] = useState(false);
-  const details = useRowCard(!view.layout.compact && settings.rowLayout !== "single", () => setHovered(false));
+  const { ref: hoverRef, hovered, enter, leave } = useRowHover();
 
   const ws = useWorkspace(reference, (w) => ({
     label: w.title ?? w.name,
@@ -269,20 +268,13 @@ const PinnedRow = memo(function PinnedRow({
       onContextMenu={(x, y) => onOpenContextMenu(label, x, y, buildMenuItems())}
     >
       <Pressable
-        ref={details.ref}
+        ref={hoverRef}
         accessibilityRole="button"
         accessibilityLabel={`${te("pinnedTag")}: ${label}`}
         onPress={openRow}
         onLongPress={view.layout.compact ? () => onOpenContextMenu(label, 16, 16, buildMenuItems()) : undefined}
-        onPressIn={details.close}
-        onPointerEnter={() => {
-          setHovered(true);
-          details.open();
-        }}
-        onPointerLeave={() => {
-          setHovered(false);
-          details.close();
-        }}
+        onPointerEnter={enter}
+        onPointerLeave={leave}
         style={({ pressed }) => ({
           minHeight: g.rowMinHeight,
           paddingVertical: g.rowPaddingY,
@@ -350,13 +342,6 @@ const PinnedRow = memo(function PinnedRow({
           ) : null}
         </View>
       </Pressable>
-      {details.anchor ? (
-        <RowCard anchor={details.anchor} p={p}>
-          <CardTitle mark={mark} title={label} p={p} />
-          {ws.projectName ? <CardLine icon="Box" p={p}>{ws.projectName}</CardLine> : null}
-          <CardLine icon="Folder" p={p}>{ws.directory}</CardLine>
-        </RowCard>
-      ) : null}
     </ContextMenuArea>
   );
 });

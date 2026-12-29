@@ -2,7 +2,7 @@
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Pressable, Text, View, type GestureResponderEvent } from "react-native";
 import { useReveal } from "./reveal";
-import { RowCard, useRowCard } from "./hover-card";
+import { useRowHover } from "./row-hover";
 import { useProject, useTranslation, type ProjectRef } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { type TreeNode } from "../../shared/tree";
@@ -242,7 +242,6 @@ export function Row({
   onPress,
   onLongPress,
   onContextMenu,
-  card,
   ctx,
   children,
 }: {
@@ -254,14 +253,12 @@ export function Row({
   onPress(event?: GestureResponderEvent): void;
   onLongPress?: () => void;
   onContextMenu?: (x: number, y: number) => void;
-  /** The details card's content, for layouts that leave details off the row; see `useRowCard`. */
-  card?: () => ReactNode;
   ctx: Ctx;
   children: (hovered: boolean) => ReactNode;
 }) {
   // pointerenter/leave ignore moves between the row and the controls inside it, so the row
   // stays hovered while the pointer is on its archive button or chevron and back again.
-  const [hovered, setHovered] = useState(false);
+  const { ref: hoverRef, hovered, enter, leave } = useRowHover();
   const { p, g, settings } = ctx;
   const sel = selectionColors(p, settings.selectionStyle);
   const target = useContext(DragTargetContext);
@@ -276,28 +273,20 @@ export function Row({
   }, [flashing, target, scrollToRow]);
   const showBorder = selected || flashing || (active && sel.borderColor !== "transparent");
   const opacity = useReveal();
-  const details = useRowCard(card !== undefined && !ctx.compact && settings.rowLayout !== "single", () => setHovered(false));
   return (
     <ContextMenuArea onContextMenu={onContextMenu}>
     <Animated.View style={{ opacity }}>
     <View {...dragSource}>
     <Pressable
-      ref={details.ref}
+      ref={hoverRef}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: selected || active }}
       onPress={ctx.guard((e: GestureResponderEvent) => onPress(e))}
       // Desktop rows use right-click & hover buttons; compact layouts open the unified menu on long-press.
       onLongPress={onLongPress && ctx.compact ? onLongPress : undefined}
-      onPressIn={details.close}
-      onPointerEnter={() => {
-        setHovered(true);
-        details.open();
-      }}
-      onPointerLeave={() => {
-        setHovered(false);
-        details.close();
-      }}
+      onPointerEnter={enter}
+      onPointerLeave={leave}
       // Indent is row padding, so hover and selection still span the full width.
       style={({ pressed }) => ({
         minHeight: g.rowMinHeight,
@@ -365,7 +354,6 @@ export function Row({
     </Pressable>
     </View>
     </Animated.View>
-    {details.anchor && card ? <RowCard anchor={details.anchor} p={p}>{card()}</RowCard> : null}
     </ContextMenuArea>
   );
 }

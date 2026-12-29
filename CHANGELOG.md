@@ -37,10 +37,14 @@ features or behavior changes go in a minor release (0.2.0).
   whole sidebar fail to render; such workspaces now sit in a **No project** block, one per host.
 - A connected host that drops out just as the sidebar subscribes to its sub-agents or background work
   no longer takes the whole sidebar down; its running items come back when the host does.
-- A row's details card no longer stays open after the pointer has left the row. A resort or a pin
-  that moves the row while the pointer rests on it makes the browser skip the leave event, and the
-  row's measured rect can come back after the pointer has already gone. The card and the row's hover
-  state now end on the next pointer move or press off the row.
+- A row no longer stays highlighted after the pointer has left it. A resort or a pin that moves the row
+  while the pointer rests on it makes the browser skip the leave event; the hover now ends on the next
+  pointer move or press off the row.
+
+### Removed
+
+- The details card that opened beside the sidebar when the pointer rested on a row. The two-line layout
+  already shows the same details; in the Minimal layout they are no longer shown.
 
 ## [0.12.0] - 2026-12-03
 

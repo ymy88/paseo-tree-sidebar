@@ -27,7 +27,7 @@ function render(settings: Partial<SidebarSettings>, row: Record<string, unknown>
   return { tree, sub: findAll(tree, (el) => typeName(el) === "SubLine") };
 }
 
-test("row layout: minimal is the default and leaves details for the hover card", () => {
+test("row layout: minimal is the default and leaves the details out", () => {
   assert.equal(DEFAULT_SIDEBAR_SETTINGS.rowLayout, "quiet");
   const { tree, sub } = render({}, { chip: "api", badge: true, diff: { additions: 3, deletions: 1 } });
   assert.equal(sub.length, 0);

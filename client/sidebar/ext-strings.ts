@@ -13,7 +13,7 @@ const en = {
   densityRelaxed: "Relaxed",
   rowLayout: "Row layout",
   rowLayoutHint:
-    "Minimal shows only the title and status; rest the pointer on a row for its branch, diff, terminals and full title. Single line shows everything beside the title. Two lines puts the branch and diff in a quiet line under it.",
+    "Minimal shows only the title and status. Single line shows everything beside the title. Two lines puts the branch and diff in a quiet line under it.",
   rowLayoutQuiet: "Minimal",
   rowLayoutSingle: "Single line",
   rowLayoutTwoLine: "Two lines",
@@ -177,7 +177,7 @@ const zhCN: typeof en = {
   densityStandard: "标准（接近原版）",
   densityRelaxed: "宽松",
   rowLayout: "行布局",
-  rowLayoutHint: "简洁：行上只有标题和状态，鼠标停留可看分支、Diff、终端和完整标题。单行：全部信息放在标题旁。双行：分支和 Diff 放在标题下方的一行灰字里。",
+  rowLayoutHint: "简洁：行上只有标题和状态。单行：全部信息放在标题旁。双行：分支和 Diff 放在标题下方的一行灰字里。",
   rowLayoutQuiet: "简洁",
   rowLayoutSingle: "单行",
   rowLayoutTwoLine: "双行",
